@@ -43,8 +43,14 @@ class NavigatorService:
         self._retrievers_cache: dict[str, PackRetriever] = {}
 
     def get_pack(self, pack_id: str) -> LoadedPack:
+        if not pack_id or "/" in pack_id or "\\" in pack_id or ".." in pack_id:
+            raise ValueError(f"Invalid pack_id: '{pack_id}'")
+        root = self.packs_root.resolve()
+        candidate = (root / pack_id).resolve()
+        if candidate.parent != root or not candidate.is_dir():
+            raise ValueError(f"Pack not found or outside packs root: '{pack_id}'")
         if pack_id not in self._packs_cache:
-            self._packs_cache[pack_id] = load_pack(self.packs_root / pack_id)
+            self._packs_cache[pack_id] = load_pack(candidate)
         return self._packs_cache[pack_id]
 
     def get_retriever(self, pack_id: str) -> PackRetriever:
@@ -154,16 +160,45 @@ class NavigatorService:
     def _sync_auto_escalations(
         self, session_id: str, snapshot: EvaluationSnapshot, facts: dict[str, FactState]
     ) -> None:
-        existing_codes = {e["reason_code"] for e in self.store.get_escalations(session_id)}
+        from backend.models.facts import utc_now_iso
+
+        existing_by_code = {e["reason_code"]: e for e in self.store.get_escalations(session_id)}
         flat = {k: v.value for k, v in facts.items()}
-        for ticket in auto_escalations_from_snapshot(session_id, snapshot, flat):
-            if ticket.reason_code not in existing_codes:
+        active_tickets = auto_escalations_from_snapshot(session_id, snapshot, flat)
+        active_codes = {t.reason_code for t in active_tickets}
+
+        for ticket in active_tickets:
+            prev = existing_by_code.get(ticket.reason_code)
+            if prev is None:
                 self.store.save_escalation(ticket.model_dump())
                 self.store.append_event(
                     session_id,
                     self.store.next_turn_id(session_id),
                     "ESCALATION_CREATED",
                     {"ticket_id": ticket.ticket_id, "reason_code": ticket.reason_code, "title": ticket.title},
+                )
+            elif prev.get("status") == "RESOLVED":
+                reopened = {**prev, "status": "OPEN", "resolved_at": None, "summary": ticket.summary, "facts_snapshot": ticket.facts_snapshot}
+                self.store.save_escalation(reopened)
+                self.store.append_event(
+                    session_id,
+                    self.store.next_turn_id(session_id),
+                    "ESCALATION_CREATED",
+                    {"ticket_id": prev["ticket_id"], "reason_code": ticket.reason_code, "title": prev["title"], "reopened": True},
+                )
+
+        # Auto-resolve cleared UNMET_ / AMBIG_ tickets when the user remediates the blocker
+        for code, prev in existing_by_code.items():
+            if not code.startswith(("UNMET_", "AMBIG_")):
+                continue
+            if code not in active_codes and prev.get("status", "OPEN") == "OPEN":
+                resolved = {**prev, "status": "RESOLVED", "resolved_at": utc_now_iso()}
+                self.store.save_escalation(resolved)
+                self.store.append_event(
+                    session_id,
+                    self.store.next_turn_id(session_id),
+                    "ESCALATION_RESOLVED",
+                    {"ticket_id": prev["ticket_id"], "reason_code": code, "title": prev["title"]},
                 )
 
     def create_session(

@@ -709,10 +709,10 @@ button, input, select, textarea {
   text-transform: uppercase;
   white-space: nowrap;
 }
-.badge-applicable, .badge-ready, .badge-good { background: var(--teal-soft); color: var(--teal); }
-.badge-conditional, .badge-unresolved, .badge-pending { background: var(--ochre-soft); color: var(--ochre); }
+.badge-applicable, .badge-ready, .badge-good, .badge-resolved { background: var(--teal-soft); color: var(--teal); }
+.badge-conditional, .badge-unresolved, .badge-pending, .badge-too_quiet, .badge-noisy_low_snr, .badge-too_short, .badge-unknown_format { background: var(--ochre-soft); color: var(--ochre); }
 .badge-inapplicable, .badge-not_required { background: var(--stone-soft); color: var(--stone); }
-.badge-unmet, .badge-conflicting, .badge-unreadable, .badge-blurry, .badge-dark, .badge-clipped, .badge-missing { background: var(--crimson-soft); color: var(--crimson); }
+.badge-unmet, .badge-conflicting, .badge-unreadable, .badge-blurry, .badge-dark, .badge-clipped, .badge-low_res, .badge-glare, .badge-unsupported_format { background: var(--crimson-soft); color: var(--crimson); }
 .badge-missing { background: #f8ece8; color: #9a3412; }
 
 /* Matrix & Checklist Rows */

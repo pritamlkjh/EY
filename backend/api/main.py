@@ -124,7 +124,13 @@ async def post_voice(
     audio_bytes = await audio.read() if audio else b""
     if len(audio_bytes) > MAX_AUDIO_BYTES:
         raise HTTPException(status_code=413, detail="Audio exceeds 15 MB limit")
-    asr = transcribe_audio_bytes(audio_bytes, language_hint=language, client_transcript=client_transcript)
+    asr = transcribe_audio_bytes(
+        audio_bytes,
+        language_hint=language,
+        client_transcript=client_transcript,
+        file_name=(audio.filename if audio and audio.filename else "audio.wav"),
+        mime_type=(audio.content_type if audio and audio.content_type else "audio/wav"),
+    )
     asr_ms = round((time.perf_counter() - t0) * 1000, 2)
 
     if not asr.transcript:

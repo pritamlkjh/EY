@@ -379,3 +379,66 @@ def test_extractor_and_normalizer_edge_cases() -> None:
     assert "Rs." not in normalize_indian_text("Please Rsvp tomorrow")
 
 
+def test_v12_wav24_tiny_png_traversal_and_escalation_lifecycle(tmp_path: Path) -> None:
+    import io
+    import math
+    import wave
+    import numpy as np
+    from PIL import Image
+
+    # 1. 24-bit PCM WAV must parse cleanly without ValueError
+    sr = 16000
+    t = np.linspace(0, 1.0, sr, endpoint=False)
+    env = (np.sin(2 * math.pi * 2.0 * t) > -0.2).astype(np.float32)
+    sig = 0.45 * env * np.sin(2 * math.pi * 220 * t)
+    int24 = np.clip(sig * 8388607.0, -8388608, 8388607).astype(np.int32)
+    raw24 = np.empty((len(int24), 3), dtype=np.uint8)
+    raw24[:, 0] = int24 & 0xFF
+    raw24[:, 1] = (int24 >> 8) & 0xFF
+    raw24[:, 2] = (int24 >> 16) & 0xFF
+    wav_buf = io.BytesIO()
+    with wave.open(wav_buf, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(3)
+        wf.setframerate(sr)
+        wf.writeframes(raw24.tobytes())
+    assert analyze_wav_quality(wav_buf.getvalue()).quality_status == "GOOD"
+
+    # 2. Tiny 1x1 PNG must return LOW_RES with zero NaN metrics
+    png_buf = io.BytesIO()
+    Image.new("RGB", (1, 1), (255, 255, 255)).save(png_buf, format="PNG")
+    res_tiny = assess_image_quality(png_buf.getvalue())
+    assert res_tiny["quality_status"] == "LOW_RES"
+    assert all(not (isinstance(v, float) and math.isnan(v)) for v in res_tiny["metrics"].values())
+
+    # 3. Path traversal in pack_id and manifest source_files must be rejected
+    svc = NavigatorService(db_path=tmp_path / "t.db", uploads_dir=tmp_path / "up")
+    with pytest.raises(ValueError):
+        svc.get_pack("../etc")
+    bad_pack = tmp_path / "esc_pack"
+    bad_pack.mkdir()
+    (bad_pack / "manifest.yaml").write_text(
+        'pack_id: esc\nversion: "1.0"\ntrack: PS3\ntitle: E\njurisdiction: IN\nstatus_banner: X\ndisclaimer: D\nsource_files:\n  - file: "../../secret.md"\n    title: T\n    authority: A\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(PackValidationError):
+        load_pack(bad_pack)
+
+    # 4. Escalation ticket auto-resolves when prerequisite is remediated and reopens if broken again
+    sid = svc.create_session("fssai_msme_v1", "en")["session"]["session_id"]
+    st1 = svc.confirm_or_edit_fact(sid, "has_valid_premises_proof", False, True)
+    prem_tickets = [e for e in st1["escalations"] if e["reason_code"] == "UNMET_REQ_PREMISES_PROOF"]
+    assert len(prem_tickets) == 1
+    assert prem_tickets[0]["status"] == "OPEN"
+
+    st2 = svc.confirm_or_edit_fact(sid, "has_valid_premises_proof", True, True)
+    prem_tickets2 = [e for e in st2["escalations"] if e["reason_code"] == "UNMET_REQ_PREMISES_PROOF"]
+    assert prem_tickets2[0]["status"] == "RESOLVED"
+    assert prem_tickets2[0]["resolved_at"] is not None
+
+    st3 = svc.confirm_or_edit_fact(sid, "has_valid_premises_proof", False, True)
+    prem_tickets3 = [e for e in st3["escalations"] if e["reason_code"] == "UNMET_REQ_PREMISES_PROOF"]
+    assert prem_tickets3[0]["status"] == "OPEN"
+
+
+

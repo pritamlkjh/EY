@@ -121,6 +121,8 @@ export interface EscalationTicket {
   summary: string
   questions_for_authority: string[]
   cited_source_ids: string[]
+  status?: 'OPEN' | 'RESOLVED'
+  resolved_at?: string | null
   created_at: string
 }
 

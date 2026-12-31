@@ -122,6 +122,11 @@ export const VoiceJourneyTab: React.FC<Props> = ({
   }, [messages.length])
 
   useEffect(() => {
+    setReqFilter('ALL')
+    setEditingFact(null)
+  }, [state.session.session_id])
+
+  useEffect(() => {
     if (!recording) return
     const id = window.setInterval(() => setWaveTick((t) => t + 1), 110)
     return () => window.clearInterval(id)
@@ -660,7 +665,9 @@ export const VoiceJourneyTab: React.FC<Props> = ({
                     </div>
                   </div>
                   <div className="ticket-actions">
-                    <span className="badge badge-unmet">{t.severity}</span>
+                    <span className={`badge ${t.status === 'RESOLVED' ? 'badge-resolved' : 'badge-unmet'}`}>
+                      {t.status === 'RESOLVED' ? 'RESOLVED' : t.severity}
+                    </span>
                     <a
                       className="btn btn-sm"
                       style={{ height: 26, fontSize: '0.68rem', padding: '0 8px' }}

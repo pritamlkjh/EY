@@ -46,6 +46,7 @@ class SessionEvent(BaseModel):
         "PATHWAY_CHANGED",
         "GUARDRAIL_TRIGGERED",
         "ESCALATION_CREATED",
+        "ESCALATION_RESOLVED",
         "TURN_COMPLETED",
     ]
     payload: dict[str, Any] = Field(default_factory=dict)
@@ -119,6 +120,8 @@ class EscalationTicket(BaseModel):
     questions_for_authority: list[str] = Field(default_factory=list)
     cited_source_ids: list[str] = Field(default_factory=list)
     facts_snapshot: dict[str, Any] = Field(default_factory=dict)
+    status: Literal["OPEN", "RESOLVED"] = "OPEN"
+    resolved_at: str | None = None
     created_at: str = Field(default_factory=utc_now_iso)
 
 

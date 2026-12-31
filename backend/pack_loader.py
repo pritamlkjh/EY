@@ -82,7 +82,9 @@ def load_pack(pack_dir: Path | str) -> LoadedPack:
 
     clauses: dict[str, SourceClause] = {}
     for sref in manifest.source_files:
-        spath = pdir / sref.file
+        spath = (pdir / sref.file).resolve()
+        if not spath.is_relative_to(pdir):
+            raise PackValidationError(f"Source file path escapes pack directory: {sref.file}")
         if not spath.exists():
             raise PackValidationError(f"Missing source file referenced by manifest: {spath}")
         if spath.suffix.lower() in {".md", ".txt"}:

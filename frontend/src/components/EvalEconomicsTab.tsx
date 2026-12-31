@@ -30,7 +30,7 @@ export const EvalEconomicsTab: React.FC<Props> = ({ state, evalReport }) => {
         {evalReport?.available && (
           <>
             <div className="metric-card">
-              <label>Eval Pass Rate (22 Scenarios)</label>
+              <label>Eval Pass Rate ({evalReport.total_scenarios} Scenarios)</label>
               <div className="metric-num">{evalReport.ours_overall_pct}%</div>
               <div className="metric-note">vs {evalReport.baseline_overall_pct}% naive RAG baseline</div>
             </div>

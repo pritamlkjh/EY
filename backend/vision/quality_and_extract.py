@@ -26,6 +26,13 @@ def assess_image_quality(image_bytes: bytes) -> dict[str, Any]:
         }
 
     w, h = img.size
+    if min(w, h) < 280:
+        return {
+            "quality_status": "LOW_RES",
+            "metrics": {"width": w, "height": h},
+            "retake_reason": f"Image resolution is too low ({w}x{h}px). Capture closer in higher resolution.",
+        }
+
     arr = np.asarray(img, dtype=np.float32)
 
     # Resize down slightly for consistent Laplacian scale across camera sizes
@@ -56,12 +63,6 @@ def assess_image_quality(image_bytes: bytes) -> dict[str, Any]:
         "glare_ratio": round(glare_ratio, 3),
     }
 
-    if min(w, h) < 280:
-        return {
-            "quality_status": "LOW_RES",
-            "metrics": metrics,
-            "retake_reason": f"Image resolution is too low ({w}x{h}px). Capture closer in higher resolution.",
-        }
     if brightness < 42.0:
         return {
             "quality_status": "DARK",

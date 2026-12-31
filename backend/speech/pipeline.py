@@ -62,11 +62,41 @@ def analyze_wav_quality(audio_bytes: bytes) -> AudioQualityReport:
         samples = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
     elif sampwidth == 1:
         samples = (np.frombuffer(raw, dtype=np.uint8).astype(np.float32) - 128.0) / 128.0
+    elif sampwidth == 3:
+        usable = (len(raw) // 3) * 3
+        b = np.frombuffer(raw[:usable], dtype=np.uint8).reshape(-1, 3)
+        int24 = (
+            b[:, 0].astype(np.int32)
+            | (b[:, 1].astype(np.int32) << 8)
+            | (b[:, 2].astype(np.int32) << 16)
+        )
+        # Sign-extend 24-bit two's complement to int32
+        int24 = np.where(int24 & 0x800000, int24 - 0x1000000, int24)
+        samples = int24.astype(np.float32) / 8388608.0
+    elif sampwidth == 4:
+        usable = (len(raw) // 4) * 4
+        samples = np.frombuffer(raw[:usable], dtype=np.int32).astype(np.float32) / 2147483648.0
     else:
-        samples = np.frombuffer(raw, dtype=np.int32).astype(np.float32) / 2147483648.0
+        return AudioQualityReport(
+            quality_status="UNKNOWN_FORMAT",
+            duration_sec=round(duration, 2),
+            sample_rate=sr,
+            guidance_en=f"Unsupported WAV bit depth ({sampwidth * 8}-bit).",
+            guidance_hi_en=f"Unsupported WAV bit depth ({sampwidth * 8}-bit).",
+        )
+
+    if len(samples) == 0:
+        return AudioQualityReport(
+            quality_status="TOO_SHORT",
+            duration_sec=round(duration, 2),
+            sample_rate=sr,
+            guidance_en="Recording contained no audio samples.",
+            guidance_hi_en="Recording mein koi audio samples nahi mile.",
+        )
 
     if n_channels > 1:
-        samples = samples.reshape(-1, n_channels).mean(axis=1)
+        usable_ch = (len(samples) // n_channels) * n_channels
+        samples = samples[:usable_ch].reshape(-1, n_channels).mean(axis=1)
 
     rms = float(np.sqrt(np.mean(samples**2) + 1e-12))
     clipping_ratio = float(np.mean(np.abs(samples) >= 0.98))
@@ -157,6 +187,8 @@ def transcribe_audio_bytes(
     audio_bytes: bytes,
     language_hint: str = "hi-en",
     client_transcript: str = "",
+    file_name: str = "audio.wav",
+    mime_type: str = "audio/wav",
 ) -> SpeechTranscribeResponse:
     quality = analyze_wav_quality(audio_bytes)
     provider = active_speech_provider()
@@ -172,7 +204,7 @@ def transcribe_audio_bytes(
                 resp = client.post(
                     "https://api.sarvam.ai/speech-to-text",
                     headers={"api-subscription-key": api_key},
-                    files={"file": ("audio.wav", audio_bytes, "audio/wav")},
+                    files={"file": (file_name or "audio.wav", audio_bytes, mime_type or "audio/wav")},
                     data={"language_code": lang_code, "model": "saarika:v2.5"},
                 )
                 resp.raise_for_status()
