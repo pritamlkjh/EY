@@ -211,6 +211,7 @@ def evaluate_pack(
 
     # 5. Checklist status mapped against requirement status + uploaded evidence quality
     req_status_map = {r.id: r.status for r in req_evals}
+    req_unmet_map = {r.id: r.unmet for r in req_evals}
     checklist_evals: list[ChecklistEval] = []
     for item in pack.checklist:
         r_status = req_status_map.get(item.requirement_id, "UNRESOLVED")
@@ -218,6 +219,8 @@ def evaluate_pack(
         doc_names = [d["file_name"] for d in docs]
         if r_status == "INAPPLICABLE":
             ev_status = "NOT_REQUIRED"
+        elif req_unmet_map.get(item.requirement_id):
+            ev_status = "UNMET"
         elif any(d.get("has_conflict") for d in docs):
             ev_status = "CONFLICTING"
         elif any(d.get("quality_status") == "READABLE" for d in docs):
@@ -270,7 +273,7 @@ def evaluate_pack(
 
     # 7. FSM state & readiness score
     unconfirmed_critical = any(
-        f.status == "UNCONFIRMED" and pack.fact_map().get(k) and pack.fact_map()[k].critical
+        f.status in {"UNCONFIRMED", "LOW_CONFIDENCE"} and pack.fact_map().get(k) and pack.fact_map()[k].critical
         for k, f in facts.items()
     )
     applicable_docs = [c for c in checklist_evals if c.requirement_status == "APPLICABLE"]

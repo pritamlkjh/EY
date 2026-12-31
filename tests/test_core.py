@@ -286,3 +286,96 @@ def test_empty_audio_warning_and_language_patch() -> None:
     assert "quiet" in last_msg["text"].lower()
     assert len(last_msg["metadata"]["citations"]) >= 1
 
+
+def test_expired_lease_pdf_and_water_word_boundaries() -> None:
+    pdf_bytes = Path("eval/datasets/docs/rent_agreement_no_noc.pdf").read_bytes()
+    txt, q = extract_document_text(pdf_bytes, "rent_agreement_no_noc.pdf", "application/pdf")
+    assert q["quality_status"] == "READABLE"
+    fields = extract_facts_from_doc_text(txt, "premises_proof")
+    premises = [f for f in fields if f["fact_key"] == "has_valid_premises_proof"]
+    assert len(premises) == 1
+    assert premises[0]["value"] is False
+
+    # Word 'passport' must NOT trigger potable_water_available = True
+    w_fields = extract_facts_from_doc_text("Passport copy attached for verification.", "water_report")
+    assert not any(f["fact_key"] == "potable_water_available" for f in w_fields)
+
+    # Checklist item must report UNMET (not READY) when prerequisite fails
+    pack = load_pack("packs/fssai_msme_v1")
+    snap = evaluate_pack(
+        pack,
+        {"has_valid_premises_proof": FactState(fact_key="has_valid_premises_proof", value=False, status="CONFIRMED")},
+        {"premises_proof": [{"file_name": "rent_agreement_no_noc.pdf", "quality_status": "READABLE", "has_conflict": False}]},
+    )
+    prem_item = next(c for c in snap.checklist if c.id == "doc_premises_proof")
+    assert prem_item.evidence_status == "UNMET"
+
+
+def test_second_doc_matching_prior_does_not_wipe_conflict(tmp_path: Path) -> None:
+    svc = NavigatorService(db_path=tmp_path / "re.db", uploads_dir=tmp_path / "up")
+    sid = svc.create_session("fssai_msme_v1", "hi-en")["session"]["session_id"]
+    svc.process_user_turn(sid, "Cloud kitchen, proprietorship, 1 state, export nahi, no e-commerce platform, turnover 8 lakh.")
+    pdf_24 = Path("eval/datasets/docs/turnover_ca_summary_24_5L.pdf").read_bytes()
+    svc.process_document_upload(sid, "turnover_doc", "ca_24_5L.pdf", "application/pdf", pdf_24)
+    pdf_8 = Path("eval/datasets/docs/turnover_ca_summary_8L.pdf").read_bytes()
+    st = svc.process_document_upload(sid, "turnover_doc", "ledger_8L.pdf", "application/pdf", pdf_8)
+    assert st["facts"]["annual_turnover_inr"]["status"] == "CONFLICTING"
+
+
+def test_pdf_xml_escaping_and_low_confidence_gate() -> None:
+    client = TestClient(app)
+    res = client.post("/api/sessions", json={"pack_id": "fssai_msme_v1", "language": "en", "business_name": "Spice & <Heat> Foods"})
+    assert res.status_code == 200
+    sid = res.json()["session"]["session_id"]
+    ap = client.get(f"/api/sessions/{sid}/artifact.pdf")
+    assert ap.status_code == 200
+    assert ap.content.startswith(b"%PDF")
+
+    # Reject unknown fact_key & disallowed file extension
+    assert client.post(f"/api/sessions/{sid}/fact", json={"fact_key": "injected_evil_key", "value": 1}).status_code == 400
+    bad_up = client.post(
+        f"/api/sessions/{sid}/evidence",
+        data={"doc_type": "premises_proof"},
+        files={"file": ("malware.exe", b"MZ", "application/octet-stream")},
+    )
+    assert bad_up.status_code == 400
+
+    # LOW_CONFIDENCE critical fact must stay in CONFIRMING_CRITICAL without +10% confirm bonus
+    pack = load_pack("packs/fssai_msme_v1")
+    snap = evaluate_pack(pack, {
+        "activity_type": FactState(fact_key="activity_type", value="cloud_kitchen", status="CONFIRMED"),
+        "entity_type": FactState(fact_key="entity_type", value="proprietorship", status="CONFIRMED"),
+        "annual_turnover_inr": FactState(fact_key="annual_turnover_inr", value=800000, status="LOW_CONFIDENCE"),
+        "operating_states_count": FactState(fact_key="operating_states_count", value=1, status="CONFIRMED"),
+        "has_import_export": FactState(fact_key="has_import_export", value=False, status="CONFIRMED"),
+        "is_ecommerce_platform": FactState(fact_key="is_ecommerce_platform", value=False, status="CONFIRMED"),
+    })
+    assert snap.fsm_state == "CONFIRMING_CRITICAL"
+
+    # PII-redacted JSONL audit export works
+    ajl = client.get(f"/api/sessions/{sid}/audit.jsonl")
+    assert ajl.status_code == 200
+    assert "SESSION_CREATED" in ajl.text
+
+
+def test_extractor_and_normalizer_edge_cases() -> None:
+    from backend.llm.extractor_explainer import extract_slots_local
+    from backend.speech.normalizer import normalize_indian_text
+
+    pack = load_pack("packs/fssai_msme_v1")
+    # 'not a company' must extract proprietorship, NOT pvt_ltd
+    slots = {s["fact_key"]: s["value"] for s in extract_slots_local("I am not a company, I am a proprietorship", pack)}
+    assert slots.get("entity_type") == "proprietorship"
+    # 'delivery partner Swiggy' must NOT extract partnership
+    slots2 = {s["fact_key"]: s["value"] for s in extract_slots_local("My delivery partner Swiggy delivers orders", pack)}
+    assert "entity_type" not in slots2
+    assert slots2.get("lists_on_third_party_aggregator") is True
+    # 'only in cash' must NOT set operating_states_count=1
+    slots3 = {s["fact_key"]: s["value"] for s in extract_slots_local("We take payment only in cash", pack)}
+    assert "operating_states_count" not in slots3
+    # '50 L milk per shift' must NOT parse as 50 lakhs INR
+    assert parse_indian_amounts("We process 50 L milk per shift") == []
+    # 'Rsvp' must not be mangled into 'Rs.vp'
+    assert "Rs." not in normalize_indian_text("Please Rsvp tomorrow")
+
+

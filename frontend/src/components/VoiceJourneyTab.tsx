@@ -5,6 +5,7 @@ import {
   BookOpen,
   Check,
   CheckCircle2,
+  Download,
   FileText,
   Mic,
   MicOff,
@@ -18,6 +19,7 @@ import type { SessionState, SourceClause } from '../types'
 
 interface Props {
   state: SessionState
+  language: string
   loading: boolean
   onSendTurn: (text: string, sourceType?: string) => Promise<void>
   onConfirmFact: (factKey: string, value?: unknown) => Promise<void>
@@ -88,6 +90,7 @@ const formatVal = (v: unknown): string => {
 
 export const VoiceJourneyTab: React.FC<Props> = ({
   state,
+  language,
   loading,
   onSendTurn,
   onConfirmFact,
@@ -102,6 +105,9 @@ export const VoiceJourneyTab: React.FC<Props> = ({
 }) => {
   const [input, setInput] = useState('')
   const [recording, setRecording] = useState(false)
+  const [dragOver, setDragOver] = useState(false)
+  const [reqFilter, setReqFilter] = useState<string>('ALL')
+  const [waveTick, setWaveTick] = useState(0)
   const [selectedDocType, setSelectedDocType] = useState('turnover_doc')
   const [editingFact, setEditingFact] = useState<{ key: string; val: string } | null>(null)
   const fileRef = useRef<HTMLInputElement | null>(null)
@@ -114,6 +120,12 @@ export const VoiceJourneyTab: React.FC<Props> = ({
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
   }, [messages.length])
+
+  useEffect(() => {
+    if (!recording) return
+    const id = window.setInterval(() => setWaveTick((t) => t + 1), 110)
+    return () => window.clearInterval(id)
+  }, [recording])
   const latestDiff = pathway_diffs.length > 0 ? pathway_diffs[pathway_diffs.length - 1] : null
   const isFssai = pack.pack_id === 'fssai_msme_v1'
   const demoChips = isFssai ? FSSAI_DEMO_CHIPS : SHOP_EST_DEMO_CHIPS
@@ -138,7 +150,11 @@ export const VoiceJourneyTab: React.FC<Props> = ({
 
   const toggleMic = () => {
     if (recording) {
-      recognitionRef.current?.stop()
+      try {
+        recognitionRef.current?.stop()
+      } catch {
+        // Ignore stop race
+      }
       setRecording(false)
       return
     }
@@ -150,7 +166,7 @@ export const VoiceJourneyTab: React.FC<Props> = ({
       return
     }
     const rec = new SR()
-    rec.lang = state.session.language === 'en' ? 'en-IN' : 'hi-IN'
+    rec.lang = language === 'en' ? 'en-IN' : 'hi-IN'
     rec.interimResults = true
     rec.continuous = false
     let finalTranscript = ''
@@ -171,8 +187,12 @@ export const VoiceJourneyTab: React.FC<Props> = ({
       }
     }
     recognitionRef.current = rec
-    setRecording(true)
-    rec.start()
+    try {
+      setRecording(true)
+      rec.start()
+    } catch {
+      setRecording(false)
+    }
   }
 
   const getFactLabel = (k: string) => pack.fact_definitions.find((f) => f.key === k)?.label ?? k
@@ -397,6 +417,17 @@ export const VoiceJourneyTab: React.FC<Props> = ({
             >
               {recording ? <MicOff size={22} /> : <Mic size={22} />}
             </button>
+            {recording && (
+              <div className="wave-row" aria-label="Recording active">
+                {[0, 1, 2, 3, 4].map((b) => (
+                  <span
+                    key={b}
+                    className="wave-bar"
+                    style={{ height: `${6 + ((waveTick * 5 + b * 7) % 16)}px` }}
+                  />
+                ))}
+              </div>
+            )}
             <input
               id="turn-input"
               className="text-input"
@@ -482,10 +513,10 @@ export const VoiceJourneyTab: React.FC<Props> = ({
 
       {/* RIGHT: Live Regulatory Readiness Sheet */}
       <aside className="right-stack">
-        {/* Active Pathway Hero */}
+        {/* Active Pathway Hero with SVG Readiness Ring & Tier Stepper */}
         <div className="pathway-hero">
           <div className="pathway-hero-top">
-            <div>
+            <div style={{ minWidth: 0 }}>
               <div className="section-kicker" style={{ color: '#f5b971' }}>
                 {evaluation.pathway_state.replaceAll('_', ' ')}
               </div>
@@ -495,14 +526,57 @@ export const VoiceJourneyTab: React.FC<Props> = ({
                   `${evaluation.missing_pathway_facts.length} required business fact(s) needed before determining pathway.`}
               </div>
             </div>
-            <div className="score-badge">
-              <div className="score-val">{evaluation.readiness_score_pct}%</div>
-              <div style={{ fontSize: '0.68rem', color: '#cbd5e1' }}>Readiness</div>
+            {(() => {
+              const r = 32
+              const circ = 2 * Math.PI * r
+              const pct = Math.max(0, Math.min(100, evaluation.readiness_score_pct))
+              const dashOffset = circ * (1 - pct / 100)
+              return (
+                <div className="ring-wrap" aria-label={`Readiness ${pct}%`}>
+                  <svg width="78" height="78" viewBox="0 0 78 78" style={{ transform: 'rotate(-90deg)' }}>
+                    <circle cx="39" cy="39" r={r} fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="6" />
+                    <circle
+                      cx="39"
+                      cy="39"
+                      r={r}
+                      fill="none"
+                      stroke={pct >= 80 ? '#34d399' : pct >= 45 ? '#f59e0b' : '#fb923c'}
+                      strokeWidth="6"
+                      strokeLinecap="round"
+                      strokeDasharray={circ}
+                      strokeDashoffset={dashOffset}
+                      style={{ transition: 'stroke-dashoffset 0.45s cubic-bezier(0.22,1,0.36,1)' }}
+                    />
+                  </svg>
+                  <div className="ring-label">
+                    <span className="ring-pct">{pct}%</span>
+                    <span className="ring-sub">Ready</span>
+                  </div>
+                </div>
+              )
+            })()}
+          </div>
+
+          {pack.pathways && pack.pathways.length > 0 && (
+            <div className="tier-stepper" aria-label="Regulatory pathway tiers">
+              {pack.pathways.map((pw, idx) => {
+                const isActive = evaluation.pathway_id === pw.id
+                return (
+                  <button
+                    type="button"
+                    key={pw.id}
+                    className={`tier-node ${isActive ? 'active' : ''}`}
+                    onClick={() => pw.source_ids[0] && onInspectSource(pw.source_ids[0])}
+                    title={`Inspect rule clause for ${pw.title}`}
+                  >
+                    <div className="tier-node-kicker">Tier {idx + 1}{isActive ? ' · Active' : ''}</div>
+                    <div className="tier-node-title">{pw.title.replace(/^FSSAI\s+/i, '')}</div>
+                  </button>
+                )
+              })}
             </div>
-          </div>
-          <div className="progress-track">
-            <div className="progress-fill" style={{ width: `${evaluation.readiness_score_pct}%` }} />
-          </div>
+          )}
+
           {evaluation.calculations.some((c) => c.value !== null) && (
             <div className="calc-grid">
               {evaluation.calculations
@@ -585,23 +659,33 @@ export const VoiceJourneyTab: React.FC<Props> = ({
                       ))}
                     </div>
                   </div>
-                  <span className="badge badge-unmet">{t.severity}</span>
+                  <div className="ticket-actions">
+                    <span className="badge badge-unmet">{t.severity}</span>
+                    <a
+                      className="btn btn-sm"
+                      style={{ height: 26, fontSize: '0.68rem', padding: '0 8px' }}
+                      href={`/api/sessions/${state.session.session_id}/escalations/${t.ticket_id}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <Download size={11} /> Ticket
+                    </a>
+                  </div>
                 </div>
               ))}
             </div>
           </div>
         )}
 
-        {/* Document Evidence Upload + Quality Gate */}
+        {/* Document Evidence Upload + Drag-Drop Zone + Quality Gate */}
         <div className="sheet sheet-pad">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <div className="sheet-header-row">
             <div className="section-title">
               <Upload size={15} /> Document & Photo Evidence Intake
             </div>
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10, alignItems: 'center' }}>
             <select
               className="ctrl-select"
+              style={{ height: 32, fontSize: '0.78rem' }}
               value={selectedDocType}
               onChange={(e) => setSelectedDocType(e.target.value)}
             >
@@ -611,21 +695,48 @@ export const VoiceJourneyTab: React.FC<Props> = ({
               <option value="blueprint">Unit Blueprint / Layout</option>
               <option value="iec_certificate">DGFT IEC Certificate</option>
             </select>
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".pdf,.png,.jpg,.jpeg,.txt"
-              hidden
-              onChange={(e) => {
-                const file = e.target.files?.[0]
-                if (file) onUploadFile(selectedDocType, file)
-                e.target.value = ''
-              }}
-            />
-            <button type="button" className="btn btn-sm" onClick={() => fileRef.current?.click()}>
-              <FileText size={13} /> Upload File
-            </button>
           </div>
+
+          <div
+            className={`dropzone ${dragOver ? 'drag-over' : ''}`}
+            onClick={() => fileRef.current?.click()}
+            onDragOver={(e) => {
+              e.preventDefault()
+              setDragOver(true)
+            }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={(e) => {
+              e.preventDefault()
+              setDragOver(false)
+              const f = e.dataTransfer.files?.[0]
+              if (f) onUploadFile(selectedDocType, f)
+            }}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => e.key === 'Enter' && fileRef.current?.click()}
+          >
+            <div>
+              <div className="row-title" style={{ fontSize: '0.82rem' }}>
+                Drop PDF / photo here, or click to upload
+              </div>
+              <div className="row-sub">Max 10 MB · Blur, darkness, glare & contradiction gates run automatically</div>
+            </div>
+            <span className="btn btn-sm">
+              <FileText size={13} /> Browse
+            </span>
+          </div>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".pdf,.png,.jpg,.jpeg,.txt,.md,.csv"
+            hidden
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              if (file) onUploadFile(selectedDocType, file)
+              e.target.value = ''
+            }}
+          />
+
           {isFssai && (
             <div className="fixture-grid">
               <button
@@ -652,6 +763,13 @@ export const VoiceJourneyTab: React.FC<Props> = ({
               <button
                 type="button"
                 className="scenario-chip"
+                onClick={() => onUploadFixture('premises_proof', 'rent_agreement_no_noc.pdf')}
+              >
+                Expired Lease PDF (Fail)
+              </button>
+              <button
+                type="button"
+                className="scenario-chip"
                 onClick={() => onUploadFixture('premises_proof', 'rent_agreement_valid.pdf')}
               >
                 Valid Rent PDF
@@ -672,55 +790,95 @@ export const VoiceJourneyTab: React.FC<Props> = ({
               </button>
             </div>
           )}
+
           {evidence.length > 0 && (
             <div className="list-clean" style={{ marginTop: 10 }}>
-              {evidence.map((ev) => (
-                <div key={ev.evidence_id} className="list-row">
-                  <div>
-                    <div className="row-title">{ev.file_name}</div>
-                    <div className="row-sub">
-                      {ev.quality_metrics?.retake_reason ||
-                        ev.quality_metrics?.ocr_note ||
-                        `${ev.extracted_fields.length} field(s) linked`}
+              {evidence.map((ev) => {
+                const m = ev.quality_metrics?.metrics
+                return (
+                  <div key={ev.evidence_id} className="list-row">
+                    <div style={{ minWidth: 0 }}>
+                      <div className="row-title">{ev.file_name}</div>
+                      <div className="row-sub">
+                        {ev.quality_metrics?.retake_reason ||
+                          ev.quality_metrics?.ocr_note ||
+                          `${ev.extracted_fields.length} field(s) linked`}
+                      </div>
+                      {m && (m.blur_variance !== undefined || m.pages !== undefined) && (
+                        <div className="quality-gauges">
+                          {m.blur_variance !== undefined && (
+                            <span className="gauge-chip">Sharpness {m.blur_variance}</span>
+                          )}
+                          {m.mean_brightness !== undefined && (
+                            <span className="gauge-chip">Light {m.mean_brightness}/255</span>
+                          )}
+                          {m.glare_ratio !== undefined && (
+                            <span className="gauge-chip">Glare {(m.glare_ratio * 100).toFixed(0)}%</span>
+                          )}
+                          {m.pages !== undefined && (
+                            <span className="gauge-chip">{m.pages} pg · {m.chars} chars</span>
+                          )}
+                        </div>
+                      )}
                     </div>
+                    <span
+                      className={`badge ${
+                        ev.has_conflict
+                          ? 'badge-conflicting'
+                          : `badge-${ev.quality_status.toLowerCase()}`
+                      }`}
+                    >
+                      {ev.has_conflict ? 'CONFLICT' : ev.quality_status}
+                    </span>
                   </div>
-                  <span
-                    className={`badge ${
-                      ev.has_conflict
-                        ? 'badge-conflicting'
-                        : `badge-${ev.quality_status.toLowerCase()}`
-                    }`}
-                  >
-                    {ev.has_conflict ? 'CONFLICT' : ev.quality_status}
-                  </span>
-                </div>
-              ))}
+                )
+              })}
             </div>
           )}
         </div>
 
-        {/* Requirements Classification Matrix */}
+        {/* Requirements Classification Matrix with Filter Pills */}
         <div className="sheet sheet-pad">
           <div className="section-title">Requirements Matrix (Deterministic Rules)</div>
+          <div className="filter-pills" role="tablist" aria-label="Filter requirements by status">
+            {(['ALL', 'APPLICABLE', 'CONDITIONAL', 'UNRESOLVED', 'INAPPLICABLE'] as const).map((st) => {
+              const count =
+                st === 'ALL'
+                  ? evaluation.requirements.length
+                  : evaluation.requirements.filter((r) => r.status === st).length
+              return (
+                <button
+                  key={st}
+                  type="button"
+                  className={`filter-pill ${reqFilter === st ? 'active' : ''}`}
+                  onClick={() => setReqFilter(st)}
+                >
+                  {st === 'ALL' ? 'All' : st.charAt(0) + st.slice(1).toLowerCase()} ({count})
+                </button>
+              )
+            })}
+          </div>
           <div className="list-clean" style={{ marginTop: 6 }}>
-            {evaluation.requirements.map((r) => (
-              <div key={r.id} className="list-row">
-                <div>
-                  <div className="row-title">{r.title}</div>
-                  <div className="row-sub">{r.explanation}</div>
-                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
-                    {r.source_ids.map((sid) => (
-                      <button type="button" key={sid} className="cite-chip" onClick={() => onInspectSource(sid)}>
-                        {sid}
-                      </button>
-                    ))}
+            {evaluation.requirements
+              .filter((r) => reqFilter === 'ALL' || r.status === reqFilter)
+              .map((r) => (
+                <div key={r.id} className="list-row">
+                  <div>
+                    <div className="row-title">{r.title}</div>
+                    <div className="row-sub">{r.explanation}</div>
+                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
+                      {r.source_ids.map((sid) => (
+                        <button type="button" key={sid} className="cite-chip" onClick={() => onInspectSource(sid)}>
+                          {sid}
+                        </button>
+                      ))}
+                    </div>
                   </div>
+                  <span className={`badge ${r.unmet ? 'badge-unmet' : `badge-${r.status.toLowerCase()}`}`}>
+                    {r.unmet ? 'UNMET' : r.status}
+                  </span>
                 </div>
-                <span className={`badge ${r.unmet ? 'badge-unmet' : `badge-${r.status.toLowerCase()}`}`}>
-                  {r.unmet ? 'UNMET' : r.status}
-                </span>
-              </div>
-            ))}
+              ))}
           </div>
         </div>
 

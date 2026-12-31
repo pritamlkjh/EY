@@ -9,10 +9,18 @@ interface Props {
 
 export const DecisionPackTab: React.FC<Props> = ({ state }) => {
   const [artifact, setArtifact] = useState<Record<string, unknown> | null>(null)
+  const [loadErr, setLoadErr] = useState<string | null>(null)
   const sid = state.session.session_id
 
   useEffect(() => {
-    api.getArtifactJson(sid).then(setArtifact).catch(() => setArtifact(null))
+    setLoadErr(null)
+    api
+      .getArtifactJson(sid)
+      .then(setArtifact)
+      .catch((err) => {
+        setArtifact(null)
+        setLoadErr(`Could not load decision pack preview: ${String(err)}`)
+      })
   }, [sid, state.events.length])
 
   const mockPkg = (artifact?.draft_mock_package || {}) as {
@@ -31,7 +39,7 @@ export const DecisionPackTab: React.FC<Props> = ({ state }) => {
             Regulatory-Readiness Decision Pack & Mock Submission
           </h2>
           <p className="row-sub">
-            SHA-256 hash-signed JSON + watermarked printable PDF. Contains only verified facts — missing slots stay{' '}
+            SHA-256 hash-signed JSON + XML-safe watermarked PDF. Contains only verified facts — missing slots stay{' '}
             <code className="mono">[PENDING VERIFICATION]</code>.
           </p>
         </div>
@@ -40,10 +48,14 @@ export const DecisionPackTab: React.FC<Props> = ({ state }) => {
             <FileDown size={16} /> Download PDF Pack
           </a>
           <a className="btn" href={`/api/sessions/${sid}/artifact.json`} target="_blank" rel="noreferrer">
-            <Download size={16} /> Download Signed JSON
+            <Download size={16} /> Signed JSON
+          </a>
+          <a className="btn" href={`/api/sessions/${sid}/audit.jsonl`} target="_blank" rel="noreferrer">
+            <Download size={16} /> Audit JSONL
           </a>
         </div>
       </div>
+      {loadErr && <div className="error-inline">{loadErr}</div>}
 
       {artifact && (
         <>

@@ -219,6 +219,19 @@ class NavigatorService:
                 "jurisdiction": pack.manifest.jurisdiction,
                 "disclaimer": pack.manifest.disclaimer,
                 "supported_languages": [l.model_dump() for l in pack.manifest.supported_languages],
+                "portal_reference": pack.manifest.portal_reference,
+                "short_portal_name": pack.manifest.short_portal_name,
+                "pathways": [
+                    {
+                        "id": pw.id,
+                        "title": pw.title,
+                        "form_name": pw.form_name,
+                        "priority": pw.priority,
+                        "summary": pw.summary,
+                        "source_ids": pw.source_ids,
+                    }
+                    for pw in sorted(pack.pathways, key=lambda p: -p.priority)
+                ],
                 "fact_definitions": [f.model_dump() for f in pack.facts],
                 "clauses": {k: v.model_dump() for k, v in pack.clauses.items()},
             },
@@ -324,7 +337,7 @@ class NavigatorService:
         stage_ms["extraction_ms"] = round((time.perf_counter() - te) * 1000, 2)
 
         fmap = pack.fact_map()
-        changed_trigger: tuple[str, Any, Any] | None = None
+        changed_triggers: list[tuple[str, Any, Any]] = []
         for cand in extracted:
             key = cand["fact_key"]
             val = cand["value"]
@@ -340,7 +353,7 @@ class NavigatorService:
             )
             prev = facts_before.get(key)
             if prev is not None and prev.value != val:
-                changed_trigger = (key, prev.value, val)
+                changed_triggers.append((key, prev.value, val))
                 self.store.append_event(
                     session_id,
                     turn_id,
@@ -375,8 +388,11 @@ class NavigatorService:
         stage_ms["rule_engine_ms"] = round((time.perf_counter() - tr) * 1000, 2)
 
         diff_summary = ""
-        if changed_trigger:
-            diff = compute_pathway_diff(snap_before, snap_after, *changed_trigger)
+        if changed_triggers:
+            trigger_label = ", ".join(k for k, _, _ in changed_triggers)
+            old_label = ", ".join(str(o) for _, o, _ in changed_triggers)
+            new_label = ", ".join(str(n) for _, _, n in changed_triggers)
+            diff = compute_pathway_diff(snap_before, snap_after, trigger_label, old_label, new_label)
             if diff.changed:
                 diff_summary = diff.summary
                 self.store.save_diff(session_id, turn_id, diff.model_dump())
@@ -384,7 +400,7 @@ class NavigatorService:
                     session_id,
                     turn_id,
                     "PATHWAY_CHANGED",
-                    {"from": diff.previous_pathway_id, "to": diff.new_pathway_id, "trigger": changed_trigger[0]},
+                    {"from": diff.previous_pathway_id, "to": diff.new_pathway_id, "triggers": [k for k, _, _ in changed_triggers]},
                 )
 
         self._sync_auto_escalations(session_id, snap_after, facts_after)
@@ -443,6 +459,8 @@ class NavigatorService:
         if not meta:
             raise KeyError(f"Session not found: {session_id}")
         pack = self.get_pack(meta["pack_id"])
+        if fact_key not in pack.fact_map():
+            raise ValueError(f"Unknown fact_key '{fact_key}' for pack '{pack.manifest.pack_id}'")
         turn_id = self.store.next_turn_id(session_id)
 
         facts_before = self.reconstruct_facts(session_id)
@@ -504,6 +522,8 @@ class NavigatorService:
         if not meta:
             raise KeyError(f"Session not found: {session_id}")
         pack = self.get_pack(meta["pack_id"])
+        if fact_key not in pack.fact_map():
+            raise ValueError(f"Unknown fact_key '{fact_key}' for pack '{pack.manifest.pack_id}'")
         turn_id = self.store.next_turn_id(session_id)
         facts_before = self.reconstruct_facts(session_id)
         ev_idx = self._evidence_index(session_id)
@@ -561,8 +581,15 @@ class NavigatorService:
         pack = self.get_pack(meta["pack_id"])
         turn_id = self.store.next_turn_id(session_id)
 
-        evidence_id = f"doc_{uuid.uuid4().hex[:8]}"
+        ALLOWED_EXTS = {".pdf", ".png", ".jpg", ".jpeg", ".txt", ".md", ".csv"}
         safe_name = Path(file_name).name.replace(" ", "_")
+        ext = Path(safe_name).suffix.lower()
+        if ext not in ALLOWED_EXTS:
+            raise ValueError(f"Unsupported file type '{ext or 'none'}'. Allowed: {', '.join(sorted(ALLOWED_EXTS))}")
+        if len(file_bytes) > 10 * 1024 * 1024:
+            raise ValueError("File exceeds maximum allowed size of 10 MB")
+
+        evidence_id = f"doc_{uuid.uuid4().hex[:8]}"
         out_path = self.uploads_dir / f"{evidence_id}_{safe_name}"
         out_path.write_bytes(file_bytes)
 
@@ -592,7 +619,7 @@ class NavigatorService:
                 quality_status=quality["quality_status"],
             )
             prev = facts_before.get(k)
-            if prev is not None and prev.value != incoming_val:
+            if prev is not None and (prev.status == "CONFLICTING" or prev.value != incoming_val):
                 has_conflict = True
                 self.store.append_event(
                     session_id,
@@ -732,6 +759,25 @@ class NavigatorService:
         )
         self.store.log_telemetry(session_id, turn_id, "/voice", {"asr_ms": round(elapsed_ms, 2)}, elapsed_ms, 0.0, 0.0, "local_engine")
         return self.get_session_state(session_id)
+
+    def export_audit_jsonl(self, session_id: str) -> str:
+        import json as _json
+
+        meta = self.store.get_session(session_id)
+        if not meta:
+            raise KeyError(f"Session not found: {session_id}")
+        lines = []
+        for evt in self.store.get_events(session_id):
+            row = {
+                "event_id": evt["event_id"],
+                "session_id": evt["session_id"],
+                "turn_id": evt["turn_id"],
+                "event_type": evt["event_type"],
+                "timestamp": evt["timestamp"],
+                "payload": _json.loads(redact_pii(_json.dumps(evt["payload"]))),
+            }
+            lines.append(_json.dumps(row, ensure_ascii=False))
+        return "\n".join(lines) + "\n"
 
     def get_unit_economics(self) -> dict[str, Any]:
         return compute_unit_economics(self.pricing_path)

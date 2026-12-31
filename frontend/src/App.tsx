@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
   BarChart2,
@@ -29,10 +29,15 @@ export function App() {
   const [drawerClause, setDrawerClause] = useState<SourceClause | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [speechRate, setSpeechRate] = useState(1)
+  const toastTimerRef = useRef<number | null>(null)
 
   const notify = (msg: string) => {
     setToast(msg)
-    window.setTimeout(() => setToast(null), 3200)
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current)
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null)
+      toastTimerRef.current = null
+    }, 3400)
   }
 
   const startNewSession = async (packId = activePackId, lang = language) => {
@@ -275,6 +280,7 @@ export function App() {
             {tab === 'journey' && (
               <VoiceJourneyTab
                 state={state}
+                language={language}
                 loading={loading}
                 onSendTurn={handleSendTurn}
                 onConfirmFact={handleConfirmFact}

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 from pathlib import Path
 from typing import Any
@@ -13,15 +14,21 @@ from pydantic import BaseModel
 from backend.api.service import NavigatorService
 from backend.speech.pipeline import transcribe_audio_bytes
 
+MAX_AUDIO_BYTES = 15 * 1024 * 1024
+MAX_DOC_BYTES = 10 * 1024 * 1024
+
 app = FastAPI(
     title="EY Techathon 7.0 — MSME Regulatory Navigator (PS3)",
-    version="1.0.0",
+    version="1.1.0",
     description="Voice-first, pack-driven, deterministic Government Interface Navigator (Simulation Only).",
 )
 
+_default_origins = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173"
+_allowed_origins = [o.strip() for o in os.getenv("CORS_ORIGINS", _default_origins).split(",") if o.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -115,6 +122,8 @@ async def post_voice(
 ) -> dict[str, Any]:
     t0 = time.perf_counter()
     audio_bytes = await audio.read() if audio else b""
+    if len(audio_bytes) > MAX_AUDIO_BYTES:
+        raise HTTPException(status_code=413, detail="Audio exceeds 15 MB limit")
     asr = transcribe_audio_bytes(audio_bytes, language_hint=language, client_transcript=client_transcript)
     asr_ms = round((time.perf_counter() - t0) * 1000, 2)
 
@@ -151,6 +160,8 @@ def update_fact(session_id: str, req: FactUpdateReq) -> dict[str, Any]:
         return service.confirm_or_edit_fact(session_id, req.fact_key, req.value, req.confirm)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.post("/api/sessions/{session_id}/resolve-conflict")
@@ -159,6 +170,8 @@ def resolve_conflict(session_id: str, req: ResolveConflictReq) -> dict[str, Any]
         return service.resolve_conflict(session_id, req.fact_key, req.chosen_value)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.post("/api/sessions/{session_id}/evidence")
@@ -168,6 +181,8 @@ async def upload_evidence(
     file: UploadFile = File(...),
 ) -> dict[str, Any]:
     data = await file.read()
+    if len(data) > MAX_DOC_BYTES:
+        raise HTTPException(status_code=413, detail="Document exceeds 10 MB limit")
     try:
         return service.process_document_upload(
             session_id=session_id,
@@ -178,6 +193,8 @@ async def upload_evidence(
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.get("/api/sessions/{session_id}/sources/search")
@@ -186,6 +203,31 @@ def search_sources(session_id: str, q: str) -> list[dict[str, Any]]:
     if not meta:
         raise HTTPException(status_code=404, detail="Session not found")
     return service.get_retriever(meta["pack_id"]).search(q, top_k=5)
+
+
+@app.get("/api/sessions/{session_id}/audit.jsonl")
+def get_audit_jsonl(session_id: str) -> Response:
+    try:
+        jsonl = service.export_audit_jsonl(session_id)
+        return Response(
+            content=jsonl,
+            media_type="application/x-ndjson",
+            headers={"Content-Disposition": f'attachment; filename="audit_{session_id}.jsonl"'},
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.get("/api/sessions/{session_id}/escalations/{ticket_id}")
+def get_escalation_ticket(session_id: str, ticket_id: str) -> JSONResponse:
+    tickets = service.store.get_escalations(session_id)
+    match = next((t for t in tickets if t["ticket_id"] == ticket_id), None)
+    if not match:
+        raise HTTPException(status_code=404, detail="Escalation ticket not found")
+    return JSONResponse(
+        content=match,
+        headers={"Content-Disposition": f'attachment; filename="escalation_{ticket_id}.json"'},
+    )
 
 
 @app.get("/api/sessions/{session_id}/artifact.json")

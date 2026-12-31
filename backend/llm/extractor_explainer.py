@@ -101,16 +101,21 @@ def extract_slots_local(
         elif any(k in low for k in ["packaged retail", "dry retail", "trading", "kirana", "grocery store", "distributor", "retail shop", "resell"]):
             add("activity_type", "packaged_retail_trading", norm, 0.9)
 
-    # 3. Entity type
+    # 3. Entity type (avoid 'not a company' and 'delivery partner' false positives)
     if "entity_type" in allowed_keys:
-        if any(k in low for k in ["private limited", "pvt ltd", "pvt. ltd.", "company", "प्राइवेट लिमिटेड"]):
-            add("entity_type", "pvt_ltd", norm, 0.94)
-        elif "llp" in low or "limited liability" in low:
-            add("entity_type", "llp", norm, 0.94)
-        elif "partnership" in low or "partner" in low or "पार्टनरशिप" in low:
-            add("entity_type", "partnership", norm, 0.91)
-        elif any(k in low for k in ["proprietor", "sole", "individual", "apna khud", "single owner", "प्रोप्राइटर"]):
+        if any(k in low for k in ["proprietor", "sole owner", "sole proprietor", "individual", "apna khud", "single owner", "प्रोप्राइटर"]):
             add("entity_type", "proprietorship", norm, 0.93)
+        elif re.search(r"\b(private limited|pvt\.?\s*ltd\.?|प्राइवेट लिमिटेड)\b", low) or (
+            re.search(r"\bcompany\b", low) and not _is_negated_near(low, low.find("company"))
+        ):
+            add("entity_type", "pvt_ltd", norm, 0.94)
+        elif re.search(r"\b(llp|limited liability partnership|limited liability)\b", low):
+            add("entity_type", "llp", norm, 0.94)
+        elif re.search(r"\b(partnership|पार्टनरशिप)\b", low) or (
+            re.search(r"(?<!delivery\s)(?<!swiggy\s)(?<!zomato\s)(?<!channel\s)(?<!business\s)\bpartner\b", low)
+            and not _is_negated_near(low, low.find("partner"))
+        ):
+            add("entity_type", "partnership", norm, 0.91)
 
     # 4. Operating states count
     if "operating_states_count" in allowed_keys:
@@ -139,7 +144,9 @@ def extract_slots_local(
             add("operating_states_count", 2, norm, 0.89)
         elif len(mentioned_states) >= 2:
             add("operating_states_count", len(mentioned_states), f"states detected: {sorted(mentioned_states)}", 0.9)
-        elif any(k in low for k in ["only one state", "single state", "sirf ek state", "sirf maharashtra", "ek hi state", "one state", "1 state", "only in "]):
+        elif any(k in low for k in ["only one state", "single state", "sirf ek state", "sirf maharashtra", "ek hi state", "one state", "1 state"]) or (
+            "only in " in low and len(mentioned_states) == 1
+        ):
             add("operating_states_count", 1, norm, 0.92)
         elif len(mentioned_states) == 1 and last_asked_fact == "operating_states_count":
             add("operating_states_count", 1, f"state detected: {list(mentioned_states)[0]}", 0.88)

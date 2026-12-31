@@ -74,7 +74,7 @@ export interface ChecklistEval {
   title: string
   doc_type: string
   requirement_status: 'APPLICABLE' | 'CONDITIONAL' | 'INAPPLICABLE' | 'UNRESOLVED'
-  evidence_status: 'READY' | 'MISSING' | 'UNREADABLE' | 'CONFLICTING' | 'NOT_REQUIRED'
+  evidence_status: 'READY' | 'MISSING' | 'UNREADABLE' | 'CONFLICTING' | 'UNMET' | 'NOT_REQUIRED'
   attached_files: string[]
   note: string
   source_ids: string[]
@@ -197,6 +197,16 @@ export interface SessionState {
     status_banner: string
     jurisdiction: string
     disclaimer: string
+    portal_reference?: string
+    short_portal_name?: string
+    pathways?: Array<{
+      id: string
+      title: string
+      form_name: string
+      priority: number
+      summary: string
+      source_ids: string[]
+    }>
     supported_languages: Array<{ code: string; label: string }>
     fact_definitions: FactDef[]
     clauses: Record<string, SourceClause>

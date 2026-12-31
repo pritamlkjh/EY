@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { BookOpen, Search } from 'lucide-react'
+import { BookOpen, Download, Search } from 'lucide-react'
 import { api } from '../api'
 import type { SessionState, SourceClause } from '../types'
 
@@ -11,20 +11,36 @@ interface Props {
 export const AuditTab: React.FC<Props> = ({ state, onInspectSource }) => {
   const [query, setQuery] = useState('')
   const [hits, setHits] = useState<SourceClause[] | null>(null)
+  const [searchErr, setSearchErr] = useState<string | null>(null)
 
   const runSearch = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!query.trim()) return
-    const res = await api.searchSources(state.session.session_id, query.trim())
-    setHits(res)
+    setSearchErr(null)
+    try {
+      const res = await api.searchSources(state.session.session_id, query.trim())
+      setHits(res)
+    } catch (err) {
+      setSearchErr(`Source search failed: ${String(err)}`)
+    }
   }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       {/* Pack-Scoped Source Search */}
       <div className="sheet sheet-pad">
-        <div className="section-title">
-          <Search size={15} /> Pack-Scoped Official Source Retriever (BM25)
+        <div className="sheet-header-row">
+          <div className="section-title">
+            <Search size={15} /> Pack-Scoped Official Source Retriever (BM25)
+          </div>
+          <a
+            className="btn btn-sm"
+            href={`/api/sessions/${state.session.session_id}/audit.jsonl`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <Download size={13} /> Export Audit JSONL (PII-Masked)
+          </a>
         </div>
         <form onSubmit={runSearch} style={{ display: 'flex', gap: 8, marginTop: 10 }}>
           <input
@@ -36,6 +52,7 @@ export const AuditTab: React.FC<Props> = ({ state, onInspectSource }) => {
           />
           <button type="submit" className="btn btn-primary">Search</button>
         </form>
+        {searchErr && <div className="error-inline" style={{ marginTop: 10 }}>{searchErr}</div>}
         {hits && (
           <div className="list-clean" style={{ marginTop: 10 }}>
             {hits.length === 0 ? (

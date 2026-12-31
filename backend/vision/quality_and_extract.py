@@ -252,19 +252,19 @@ def extract_facts_from_doc_text(text: str, doc_type: str = "") -> list[dict[str,
                 }
             )
 
-        # Potable water check from lab report
+        # Potable water check from lab report (strict word boundaries — avoid 'passport'/'passed')
         if doc_type == "water_report" or "water test" in low or "potable" in low:
-            if any(bad in low for bad in ["non-potable", "unfit for drinking", "e. coli detected", "coliform positive", "fail"]):
+            if re.search(r"\b(non-potable|unfit for drinking|e\.?\s*coli detected|coliform positive|fail(?:ed)?)\b", low):
                 extracted.append(
                     {
                         "fact_key": "potable_water_available",
                         "value": False,
                         "verbatim_excerpt": line[:200],
                         "location": f"line {line_no}",
-                        "confidence": 0.93,
+                        "confidence": 0.95,
                     }
                 )
-            elif any(good in low for good in ["potable: yes", "fit for drinking", "is 10500 compliant", "pass"]):
+            elif re.search(r"(?:\bpotable\s*:\s*yes\b|\bfit for drinking\b|\bis\s*10500\s*compliant\b|\bresult\s*[:=-]?\s*pass\b)", low):
                 extracted.append(
                     {
                         "fact_key": "potable_water_available",
@@ -275,30 +275,42 @@ def extract_facts_from_doc_text(text: str, doc_type: str = "") -> list[dict[str,
                     }
                 )
 
-        # Premises proof check
-        if doc_type == "premises_proof" or any(kw in low for kw in ["rent agreement", "lease deed", "sale deed", "electricity bill"]):
-            if "expired" in low or "no noc" in low or "missing noc" in low:
-                extracted.append(
-                    {
-                        "fact_key": "has_valid_premises_proof",
-                        "value": False,
-                        "verbatim_excerpt": line[:200],
-                        "location": f"line {line_no}",
-                        "confidence": 0.87,
-                    }
-                )
-            else:
-                extracted.append(
-                    {
-                        "fact_key": "has_valid_premises_proof",
-                        "value": True,
-                        "verbatim_excerpt": line[:200],
-                        "location": f"line {line_no}",
-                        "confidence": 0.9,
-                    }
-                )
+    # Premises proof check at document level so a clean header line never overrides an expired/missing-NOC line
+    full_low = normalize_indian_text(text).lower()
+    is_premises_doc = doc_type == "premises_proof" or bool(
+        re.search(r"\b(rent agreement|lease deed|leave\s*&\s*license|sale deed|electricity bill)\b", full_low)
+    )
+    if is_premises_doc:
+        bad_match = re.search(
+            r"(?<!not\s)\b(expired|no noc|missing noc|without noc|owner refused noc|cancelled lease|invalid lease)\b",
+            full_low,
+        )
+        if bad_match:
+            bad_line_no, bad_line = next(
+                ((i, ln) for i, ln in enumerate(lines, start=1) if bad_match.group(1) in normalize_indian_text(ln).lower()),
+                (1, bad_match.group(0)),
+            )
+            extracted.append(
+                {
+                    "fact_key": "has_valid_premises_proof",
+                    "value": False,
+                    "verbatim_excerpt": bad_line[:200],
+                    "location": f"line {bad_line_no}",
+                    "confidence": 0.95,
+                }
+            )
+        elif re.search(r"\b(valid|attached and signed|registered|active|not expired|noc\s*:\s*attached)\b", full_low):
+            extracted.append(
+                {
+                    "fact_key": "has_valid_premises_proof",
+                    "value": True,
+                    "verbatim_excerpt": lines[0][:200],
+                    "location": "document",
+                    "confidence": 0.90,
+                }
+            )
 
-    # Deduplicate keeping highest confidence per fact_key
+    # Deduplicate keeping highest confidence per fact_key (False warnings at 0.95 beat generic 0.90)
     best: dict[str, dict[str, Any]] = {}
     for item in extracted:
         k = item["fact_key"]

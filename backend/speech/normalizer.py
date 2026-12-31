@@ -109,8 +109,9 @@ DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789"
 def normalize_indian_text(text: str) -> str:
     """Normalize Devanagari digits, rupee symbols, and common Hinglish number phrasing."""
     out = (text or "").translate(DEVANAGARI_DIGITS)
-    out = out.replace("₹", "Rs. ").replace("Rs", "Rs.")
-    out = re.sub(r"Rs\.\.+", "Rs. ", out)
+    out = out.replace("₹", "Rs. ")
+    out = re.sub(r"\bRs\.?\b", "Rs.", out, flags=re.IGNORECASE)
+    out = re.sub(r"Rs\.\s*\.+", "Rs. ", out)
     out = re.sub(r"\s+", " ", out).strip()
     return out
 
@@ -130,12 +131,17 @@ def parse_indian_amounts(text: str) -> list[dict[str, object]]:
         re.IGNORECASE,
     )
     used_spans: list[tuple[int, int]] = []
+    liquid_follow_re = re.compile(r"^\s*(?:/|per\b|daily\b|day\b|milk\b|water\b|oil\b|juice\b|ghee\b|liquid\b|shift\b|batch\b|bottle\b|ltr\b)")
     for m in scale_pattern.finditer(norm):
         raw_num = m.group(1).replace(",", "")
         unit = m.group(2).lower()
-        # Avoid matching lone 'l' in words like "12 l/day" (litres)
-        if unit == "l" and "day" in norm[m.end() : m.end() + 8]:
-            continue
+        # Avoid matching lone 'l' in volume phrases like "50 L milk per shift" or "12 l/day"
+        if unit == "l":
+            has_currency_prefix = bool(re.match(r"^\s*(?:rs\.?|inr)\b", m.group(0), re.IGNORECASE))
+            if liquid_follow_re.search(norm[m.end() : m.end() + 18]) and not has_currency_prefix:
+                continue
+            if not has_currency_prefix and not re.search(r"\b(turnover|sales|revenue|income|budget|inr|rs)\b", norm):
+                continue
         mult = SCALE_MAP.get(unit)
         if mult:
             results.append(

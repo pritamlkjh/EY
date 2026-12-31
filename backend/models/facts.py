@@ -86,7 +86,7 @@ class ChecklistEval(BaseModel):
     title: str
     doc_type: str
     requirement_status: Literal["APPLICABLE", "CONDITIONAL", "INAPPLICABLE", "UNRESOLVED"]
-    evidence_status: Literal["READY", "MISSING", "UNREADABLE", "CONFLICTING", "NOT_REQUIRED"]
+    evidence_status: Literal["READY", "MISSING", "UNREADABLE", "CONFLICTING", "UNMET", "NOT_REQUIRED"]
     attached_files: list[str] = Field(default_factory=list)
     note: str = ""
     source_ids: list[str] = Field(default_factory=list)
