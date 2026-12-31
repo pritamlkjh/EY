@@ -287,58 +287,99 @@ export const VoiceJourneyTab: React.FC<Props> = ({
               <CheckCircle2 size={15} /> Read-Back Confirmation (Tap to Verify Extracted Facts)
             </div>
             <div className="confirm-chip-row">
-              {unconfirmedCritical.map((f) => (
-                <div key={f.fact_key} className="confirm-chip">
-                  <span>
-                    <strong>{getFactLabel(f.fact_key)}:</strong>{' '}
-                    {editingFact?.key === f.fact_key ? (
-                      <input
-                        style={{ width: 96, padding: '2px 6px', borderRadius: 4, border: '1px solid #aaa' }}
-                        value={editingFact.val}
-                        onChange={(e) => setEditingFact({ key: f.fact_key, val: e.target.value })}
-                      />
+              {unconfirmedCritical.map((f) => {
+                const fDef = pack.fact_definitions.find((d) => d.key === f.fact_key)
+                const isEditing = editingFact?.key === f.fact_key
+                return (
+                  <div key={f.fact_key} className="confirm-chip">
+                    <span>
+                      <strong>{getFactLabel(f.fact_key)}:</strong>{' '}
+                      {isEditing ? (
+                        fDef?.type === 'boolean' ? (
+                          <select
+                            aria-label={`Edit ${getFactLabel(f.fact_key)}`}
+                            style={{ padding: '2px 6px', borderRadius: 4, border: '1px solid #aaa' }}
+                            value={editingFact.val}
+                            onChange={(e) => setEditingFact({ key: f.fact_key, val: e.target.value })}
+                          >
+                            <option value="true">Yes</option>
+                            <option value="false">No</option>
+                          </select>
+                        ) : fDef?.type === 'enum' && fDef.enum_values.length > 0 ? (
+                          <select
+                            aria-label={`Edit ${getFactLabel(f.fact_key)}`}
+                            style={{ padding: '2px 6px', borderRadius: 4, border: '1px solid #aaa' }}
+                            value={editingFact.val}
+                            onChange={(e) => setEditingFact({ key: f.fact_key, val: e.target.value })}
+                          >
+                            {fDef.enum_values.map((opt) => (
+                              <option key={opt} value={opt}>{opt}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input
+                            aria-label={`Edit ${getFactLabel(f.fact_key)}`}
+                            type={fDef?.type === 'number' ? 'number' : 'text'}
+                            min={fDef?.type === 'number' ? '0' : undefined}
+                            style={{ width: 108, padding: '2px 6px', borderRadius: 4, border: '1px solid #aaa' }}
+                            value={editingFact.val}
+                            onChange={(e) => setEditingFact({ key: f.fact_key, val: e.target.value })}
+                          />
+                        )
+                      ) : (
+                        formatVal(f.value)
+                      )}
+                    </span>
+                    {isEditing ? (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-teal"
+                          onClick={() => {
+                            const raw = editingFact.val.trim()
+                            let parsed: unknown = raw
+                            if (fDef?.type === 'number' || typeof f.value === 'number') {
+                              const num = Number(raw)
+                              if (!raw || !Number.isFinite(num) || num < 0) return
+                              parsed = num
+                            } else if (fDef?.type === 'boolean' || typeof f.value === 'boolean') {
+                              parsed = raw === 'true' || raw.toLowerCase() === 'yes'
+                            }
+                            onConfirmFact(f.fact_key, parsed)
+                            setEditingFact(null)
+                          }}
+                        >
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => setEditingFact(null)}
+                        >
+                          Cancel
+                        </button>
+                      </>
                     ) : (
-                      formatVal(f.value)
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-teal"
+                          onClick={() => onConfirmFact(f.fact_key)}
+                        >
+                          <Check size={12} /> Confirm
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => setEditingFact({ key: f.fact_key, val: String(f.value) })}
+                        >
+                          Edit
+                        </button>
+                      </>
                     )}
-                  </span>
-                  {editingFact?.key === f.fact_key ? (
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-teal"
-                      onClick={() => {
-                        const raw = editingFact.val
-                        const parsed =
-                          typeof f.value === 'number'
-                            ? Number(raw.replace(/[^\d.]/g, ''))
-                            : typeof f.value === 'boolean'
-                            ? raw.toLowerCase() === 'true' || raw.toLowerCase() === 'yes'
-                            : raw
-                        onConfirmFact(f.fact_key, parsed)
-                        setEditingFact(null)
-                      }}
-                    >
-                      Save
-                    </button>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-teal"
-                        onClick={() => onConfirmFact(f.fact_key)}
-                      >
-                        <Check size={12} /> Confirm
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        onClick={() => setEditingFact({ key: f.fact_key, val: String(f.value) })}
-                      >
-                        Edit
-                      </button>
-                    </>
-                  )}
-                </div>
-              ))}
+                  </div>
+                )
+              })}
             </div>
           </div>
         )}
@@ -471,7 +512,9 @@ export const VoiceJourneyTab: React.FC<Props> = ({
                     <label>{c.label}</label>
                     <strong>
                       {c.unit === 'INR'
-                        ? `₹${Number(c.value).toLocaleString('en-IN')}`
+                        ? Number(c.value) < 0
+                          ? `Exceeded by ₹${Math.abs(Number(c.value)).toLocaleString('en-IN')}`
+                          : `₹${Number(c.value).toLocaleString('en-IN')}`
                         : `${c.value} ${c.unit}`}
                     </strong>
                   </div>

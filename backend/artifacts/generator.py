@@ -120,7 +120,8 @@ def build_decision_pack_json(
         "escalations": escalations,
         "draft_mock_package": {
             "draft_type": draft_type,
-            "portal_target_reference": "FoSCoS (Simulated Draft — Not Connected)",
+            "portal_target_reference": pack.manifest.portal_reference,
+            "short_portal_name": pack.manifest.short_portal_name,
             "fields": mock_fields,
             "open_blockers": [
                 u["title"] for u in snapshot.get("unmet_prerequisites", [])
@@ -320,11 +321,13 @@ def render_decision_pack_pdf(decision_pack: dict[str, Any]) -> bytes:
         )
     )
 
+    short_portal = decision_pack.get("draft_mock_package", {}).get("short_portal_name", "Live Portal")
+
     def _add_footer(canvas, doc_obj):
         canvas.saveState()
         canvas.setFont("Helvetica", 7.5)
         canvas.setFillColor(slate)
-        canvas.drawString(16 * mm, 9 * mm, "SIMULATION DRAFT ONLY — NOT SUBMITTED TO FoSCoS — NOT AN OFFICIAL APPROVAL")
+        canvas.drawString(16 * mm, 9 * mm, f"SIMULATION DRAFT ONLY — NOT SUBMITTED TO {short_portal} — NOT AN OFFICIAL APPROVAL")
         canvas.drawRightString(A4[0] - 16 * mm, 9 * mm, f"Page {doc_obj.page}")
         canvas.restoreState()
 

@@ -199,7 +199,18 @@ export function App() {
               aria-label="Language"
               className="ctrl-select"
               value={language}
-              onChange={(e) => setLanguage(e.target.value)}
+              onChange={async (e) => {
+                const nextLang = e.target.value
+                setLanguage(nextLang)
+                if (state) {
+                  try {
+                    const updated = await api.updateLanguage(state.session.session_id, nextLang)
+                    setState(updated)
+                  } catch (err) {
+                    notify(`Language sync failed: ${String(err)}`)
+                  }
+                }
+              }}
             >
               <option value="hi-en">Hinglish (HI+EN)</option>
               <option value="hi">हिन्दी (Hindi)</option>

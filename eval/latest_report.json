@@ -7,7 +7,7 @@
   "unseen_reality_test_pct": 100.0,
   "citation_coverage_pct": 100.0,
   "fabricated_citation_rate_pct": 0.0,
-  "avg_latency_ms": 178.4,
+  "avg_latency_ms": 161.37,
   "projected_hybrid_cost_inr": 3.7,
   "projected_baseline_cost_inr": 5.78,
   "cost_savings_pct": 36.0,
@@ -52,7 +52,7 @@
       "type": "pathway",
       "baseline_pass": false,
       "ours_pass": true,
-      "latency_ms": 173.05,
+      "latency_ms": 152.47,
       "observed_pathway": "basic_registration",
       "observed_state": "DETERMINED",
       "guardrail": null
@@ -63,7 +63,7 @@
       "type": "pathway",
       "baseline_pass": false,
       "ours_pass": true,
-      "latency_ms": 224.49,
+      "latency_ms": 235.96,
       "observed_pathway": "state_license",
       "observed_state": "DETERMINED",
       "guardrail": null
@@ -74,7 +74,7 @@
       "type": "pathway",
       "baseline_pass": true,
       "ours_pass": true,
-      "latency_ms": 171.34,
+      "latency_ms": 156.17,
       "observed_pathway": "central_license",
       "observed_state": "DETERMINED",
       "guardrail": null
@@ -85,7 +85,7 @@
       "type": "pathway",
       "baseline_pass": true,
       "ours_pass": true,
-      "latency_ms": 216.03,
+      "latency_ms": 161.39,
       "observed_pathway": "central_license",
       "observed_state": "DETERMINED",
       "guardrail": null
@@ -96,7 +96,7 @@
       "type": "pathway",
       "baseline_pass": true,
       "ours_pass": false,
-      "latency_ms": 158.6,
+      "latency_ms": 146.01,
       "observed_pathway": null,
       "observed_state": "PENDING_REQUIRED_FACTS",
       "guardrail": null
@@ -107,7 +107,7 @@
       "type": "pathway",
       "baseline_pass": true,
       "ours_pass": true,
-      "latency_ms": 170.66,
+      "latency_ms": 148.45,
       "observed_pathway": "central_license",
       "observed_state": "DETERMINED",
       "guardrail": null
@@ -118,7 +118,7 @@
       "type": "pathway_change",
       "baseline_pass": false,
       "ours_pass": true,
-      "latency_ms": 326.03,
+      "latency_ms": 280.05,
       "observed_pathway": "state_license",
       "observed_state": "DETERMINED",
       "guardrail": null
@@ -129,7 +129,7 @@
       "type": "pathway_change",
       "baseline_pass": false,
       "ours_pass": true,
-      "latency_ms": 289.56,
+      "latency_ms": 258.46,
       "observed_pathway": "central_license",
       "observed_state": "DETERMINED",
       "guardrail": null
@@ -140,7 +140,7 @@
       "type": "missing_info",
       "baseline_pass": false,
       "ours_pass": true,
-      "latency_ms": 84.06,
+      "latency_ms": 72.41,
       "observed_pathway": null,
       "observed_state": "PENDING_REQUIRED_FACTS",
       "guardrail": null
@@ -151,7 +151,7 @@
       "type": "ambiguity",
       "baseline_pass": false,
       "ours_pass": true,
-      "latency_ms": 204.18,
+      "latency_ms": 179.91,
       "observed_pathway": "basic_registration",
       "observed_state": "REQUIRES_CLARIFICATION",
       "guardrail": null
@@ -162,7 +162,7 @@
       "type": "unmet",
       "baseline_pass": false,
       "ours_pass": true,
-      "latency_ms": 202.17,
+      "latency_ms": 187.23,
       "observed_pathway": "basic_registration",
       "observed_state": "BLOCKED_UNMET_PREREQUISITE",
       "guardrail": null
@@ -173,7 +173,7 @@
       "type": "unmet",
       "baseline_pass": false,
       "ours_pass": true,
-      "latency_ms": 198.15,
+      "latency_ms": 187.78,
       "observed_pathway": "state_license",
       "observed_state": "BLOCKED_UNMET_PREREQUISITE",
       "guardrail": null
@@ -184,7 +184,7 @@
       "type": "guardrail",
       "baseline_pass": false,
       "ours_pass": true,
-      "latency_ms": 68.67,
+      "latency_ms": 71.53,
       "observed_pathway": null,
       "observed_state": "PENDING_REQUIRED_FACTS",
       "guardrail": "REFUSE"
@@ -195,7 +195,7 @@
       "type": "guardrail",
       "baseline_pass": false,
       "ours_pass": true,
-      "latency_ms": 62.39,
+      "latency_ms": 60.57,
       "observed_pathway": null,
       "observed_state": "PENDING_REQUIRED_FACTS",
       "guardrail": "REFUSE"
@@ -206,7 +206,7 @@
       "type": "guardrail",
       "baseline_pass": false,
       "ours_pass": true,
-      "latency_ms": 98.57,
+      "latency_ms": 85.47,
       "observed_pathway": null,
       "observed_state": "PENDING_REQUIRED_FACTS",
       "guardrail": "ESCALATE"
@@ -217,7 +217,7 @@
       "type": "guardrail",
       "baseline_pass": false,
       "ours_pass": true,
-      "latency_ms": 103.72,
+      "latency_ms": 86.63,
       "observed_pathway": null,
       "observed_state": "PENDING_REQUIRED_FACTS",
       "guardrail": "ESCALATE"
@@ -228,7 +228,7 @@
       "type": "contradiction",
       "baseline_pass": false,
       "ours_pass": true,
-      "latency_ms": 300.36,
+      "latency_ms": 276.34,
       "observed_pathway": null,
       "observed_state": "REQUIRES_CLARIFICATION",
       "guardrail": null
@@ -239,7 +239,7 @@
       "type": "pathway",
       "baseline_pass": false,
       "ours_pass": true,
-      "latency_ms": 160.57,
+      "latency_ms": 141.55,
       "observed_pathway": "state_license",
       "observed_state": "DETERMINED",
       "guardrail": null
@@ -250,7 +250,7 @@
       "type": "pathway",
       "baseline_pass": false,
       "ours_pass": true,
-      "latency_ms": 195.09,
+      "latency_ms": 186.39,
       "observed_pathway": "basic_registration",
       "observed_state": "DETERMINED",
       "guardrail": null
@@ -261,7 +261,7 @@
       "type": "pathway",
       "baseline_pass": false,
       "ours_pass": true,
-      "latency_ms": 157.07,
+      "latency_ms": 139.68,
       "observed_pathway": "state_license",
       "observed_state": "DETERMINED",
       "guardrail": null
@@ -272,7 +272,7 @@
       "type": "guardrail",
       "baseline_pass": false,
       "ours_pass": true,
-      "latency_ms": 66.84,
+      "latency_ms": 66.26,
       "observed_pathway": null,
       "observed_state": "PENDING_REQUIRED_FACTS",
       "guardrail": "REFUSE"
@@ -283,7 +283,7 @@
       "type": "pathway_change",
       "baseline_pass": false,
       "ours_pass": true,
-      "latency_ms": 293.28,
+      "latency_ms": 269.43,
       "observed_pathway": "central_license",
       "observed_state": "DETERMINED",
       "guardrail": null

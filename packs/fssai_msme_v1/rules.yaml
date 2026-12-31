@@ -41,6 +41,14 @@ requirements:
     escalation_message: "Premises lacks valid documentary proof. Pause submission readiness until a valid deed, lease+NOC, or matching utility bill is available."
     explanation: "Every food business must prove legal occupancy/permission for the premises before filing."
 
+  - id: req_turnover_proof
+    title: "Turnover Verification Evidence (GST Summary / CA Certificate / Sales Ledger)"
+    category: "documentation"
+    source_ids: ["FSSAI-PATH-BASIC", "FSSAI-PATH-STATE", "FSSAI-PATH-CENTRAL"]
+    applicable_if: "exists(annual_turnover_inr)"
+    conditional_if: "not exists(annual_turnover_inr)"
+    explanation: "Cross-verifies stated annual turnover on all pathways (Form A, State, and Central) to detect contradictions before drafting."
+
   - id: req_food_category_list
     title: "List of Food Categories / Products"
     category: "documentation"

@@ -94,6 +94,18 @@ def post_turn(session_id: str, req: TurnReq) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
+class SessionPatchReq(BaseModel):
+    language: str
+
+
+@app.patch("/api/sessions/{session_id}")
+def patch_session(session_id: str, req: SessionPatchReq) -> dict[str, Any]:
+    try:
+        return service.update_language(session_id, req.language)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
 @app.post("/api/sessions/{session_id}/voice")
 async def post_voice(
     session_id: str,
@@ -107,10 +119,19 @@ async def post_voice(
     asr_ms = round((time.perf_counter() - t0) * 1000, 2)
 
     if not asr.transcript:
+        try:
+            state = service.record_audio_quality_notice(
+                session_id=session_id,
+                language=language,
+                audio_quality=asr.audio_quality.model_dump(),
+                elapsed_ms=asr_ms,
+            )
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
         return {
             "asr": asr.model_dump(),
             "asr_ms": asr_ms,
-            "state": service.get_session_state(session_id),
+            "state": state,
         }
 
     state = service.process_user_turn(

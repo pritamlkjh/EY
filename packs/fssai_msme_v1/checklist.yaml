@@ -24,7 +24,7 @@ items:
     note: "Address must match the food business unit address."
 
   - id: doc_turnover_proof
-    requirement_id: req_food_category_list
+    requirement_id: req_turnover_proof
     title: "Turnover Evidence (GST Summary / CA Certificate / Sales Invoice Summary)"
     doc_type: "turnover_doc"
     accepts_upload: true

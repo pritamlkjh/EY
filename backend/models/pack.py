@@ -37,6 +37,8 @@ class PackManifest(BaseModel):
     source_files: list[SourceFileRef]
     default_business_profile: dict[str, str] = Field(default_factory=dict)
     supported_languages: list[LanguageOption] = Field(default_factory=list)
+    portal_reference: str = "Simulated Draft Portal (Not Connected)"
+    short_portal_name: str = "Live Portal"
     disclaimer: str
 
 

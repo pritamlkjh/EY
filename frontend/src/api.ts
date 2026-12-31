@@ -16,6 +16,12 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ pack_id, language }),
     }).then(checkJson<SessionState>),
+  updateLanguage: (sessionId: string, language: string) =>
+    fetch(`/api/sessions/${sessionId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ language }),
+    }).then(checkJson<SessionState>),
   sendTurn: (sessionId: string, text: string, language: string, source_type = 'user_text') =>
     fetch(`/api/sessions/${sessionId}/turn`, {
       method: 'POST',

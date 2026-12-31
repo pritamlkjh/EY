@@ -22,4 +22,6 @@ supported_languages:
     label: "Hinglish (Hindi + English)"
   - code: "hi"
     label: "हिन्दी (Hindi)"
+portal_reference: "FoSCoS (Simulated Draft — Not Connected)"
+short_portal_name: "FoSCoS"
 disclaimer: "This draft decision pack is prepared solely for regulatory readiness navigation using the loaded reference pack. It does NOT submit to FoSCoS and does NOT certify compliance or grant any registration/license."

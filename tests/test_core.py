@@ -192,7 +192,8 @@ def test_end_to_end_api_contradiction_diff_and_artifacts(tmp_path: Path) -> None
     assert ru.json()["last_upload"]["has_conflict"] is True
     assert len(ru.json()["evaluation"]["conflicts"]) >= 1
 
-    # Resolve conflict choosing document value -> Pathway switches to State License with Diff!
+    # Resolve ONLY turnover conflict -> entity_type is still conflicting on the same PDF,
+    # so PDF evidence row MUST retain has_conflict=True AND Turnover Evidence must NOT appear as newly added!
     rr = client.post(f"/api/sessions/{sid}/resolve-conflict", json={
         "fact_key": "annual_turnover_inr",
         "chosen_value": 2450000,
@@ -200,11 +201,88 @@ def test_end_to_end_api_contradiction_diff_and_artifacts(tmp_path: Path) -> None
     assert rr.status_code == 200
     assert rr.json()["evaluation"]["pathway_id"] == "state_license"
     assert len(rr.json()["pathway_diffs"]) >= 1
+    latest_diff = rr.json()["pathway_diffs"][-1]
+    assert not any("Turnover Evidence" in d for d in latest_diff["newly_required_docs"])
+    assert any("Blueprint" in d for d in latest_diff["newly_required_docs"])
+    ev_row = next(e for e in rr.json()["evidence"] if e["file_name"] == "turnover_ca_summary_24_5L.pdf")
+    assert ev_row["has_conflict"] is True
+
+    # Resolve remaining entity_type conflict -> NOW PDF conflict badge clears cleanly!
+    rr2 = client.post(f"/api/sessions/{sid}/resolve-conflict", json={
+        "fact_key": "entity_type",
+        "chosen_value": "partnership",
+    })
+    assert rr2.status_code == 200
+    ev_row2 = next(e for e in rr2.json()["evidence"] if e["file_name"] == "turnover_ca_summary_24_5L.pdf")
+    assert ev_row2["has_conflict"] is False
 
     # Verify JSON + PDF artifacts generate cleanly
     aj = client.get(f"/api/sessions/{sid}/artifact.json")
     assert aj.status_code == 200
     assert len(aj.json()["sha256_integrity_hash"]) == 64
+    assert "FoSCoS" in aj.json()["draft_mock_package"]["portal_target_reference"]
     ap = client.get(f"/api/sessions/{sid}/artifact.pdf")
     assert ap.status_code == 200
     assert ap.content.startswith(b"%PDF")
+
+
+def test_three_way_conflict_preserves_all_values(tmp_path: Path) -> None:
+    svc = NavigatorService(db_path=tmp_path / "c.db", uploads_dir=tmp_path / "up")
+    state = svc.create_session("fssai_msme_v1", "hi-en")
+    sid = state["session"]["session_id"]
+
+    svc.process_user_turn(sid, "Cloud kitchen, proprietorship, 1 state, export nahi, no e-commerce platform, turnover 8 lakh.")
+    pdf_24 = Path("eval/datasets/docs/turnover_ca_summary_24_5L.pdf").read_bytes()
+    svc.process_document_upload(sid, "turnover_doc", "ca_24_5L.pdf", "application/pdf", pdf_24)
+    svc.process_document_upload(
+        sid,
+        "turnover_doc",
+        "ledger_31L.txt",
+        "text/plain",
+        b"Annual Turnover: Rs. 31,00,000\n",
+    )
+    final_state = svc.get_session_state(sid)
+    vals = {c["value"] for c in final_state["facts"]["annual_turnover_inr"]["conflicting_values"]}
+    assert vals == {800000, 2450000, 3100000}
+
+
+def test_non_fssai_pack_has_no_foscos_leak() -> None:
+    client = TestClient(app)
+    res = client.post("/api/sessions", json={"pack_id": "shop_est_mini_v1", "language": "en"})
+    assert res.status_code == 200
+    sid = res.json()["session"]["session_id"]
+    aj = client.get(f"/api/sessions/{sid}/artifact.json")
+    assert aj.status_code == 200
+    pkg = aj.json()["draft_mock_package"]
+    assert "Aaple Sarkar" in pkg["portal_target_reference"]
+    assert "FoSCoS" not in pkg["portal_target_reference"]
+    assert pkg["short_portal_name"] == "Aaple Sarkar"
+    ap = client.get(f"/api/sessions/{sid}/artifact.pdf")
+    assert ap.status_code == 200
+    assert ap.content.startswith(b"%PDF")
+    assert b"FoSCoS" not in ap.content
+
+
+def test_empty_audio_warning_and_language_patch() -> None:
+    client = TestClient(app)
+    res = client.post("/api/sessions", json={"pack_id": "fssai_msme_v1", "language": "hi-en"})
+    sid = res.json()["session"]["session_id"]
+
+    # Immediate language PATCH persists on session before any chat turn
+    rp = client.patch(f"/api/sessions/{sid}", json={"language": "en"})
+    assert rp.status_code == 200
+    assert rp.json()["session"]["language"] == "en"
+
+    # Empty transcript on Quiet WAV logs a persistent English warning in chat stream
+    wav_bytes = Path("eval/datasets/audio/too_quiet_sample.wav").read_bytes()
+    rv = client.post(
+        f"/api/sessions/{sid}/voice",
+        data={"client_transcript": "", "language": "en"},
+        files={"audio": ("too_quiet_sample.wav", wav_bytes, "audio/wav")},
+    )
+    assert rv.status_code == 200
+    last_msg = rv.json()["state"]["messages"][-1]
+    assert "TOO_QUIET" in last_msg["text"]
+    assert "quiet" in last_msg["text"].lower()
+    assert len(last_msg["metadata"]["citations"]) >= 1
+

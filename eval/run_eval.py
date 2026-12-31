@@ -259,6 +259,10 @@ def run_suite() -> dict[str, Any]:
         md_lines.append(
             f"| {r['id']} | {r['split']} | {r['type']} | {'PASS' if r['baseline_pass'] else 'FAIL'} | {'PASS' if r['ours_pass'] else 'FAIL'} | {obs} | {r['latency_ms']} |"
         )
+    md_lines.extend([
+        "",
+        "> **Note on `S05`:** *\"Dry spice export business...\"* intentionally pauses at `PENDING_REQUIRED_FACTS` because `manufacturing` vs `packaged_retail_trading` is unspecified (which changes Blueprint & Water Testing rules). We keep this conservative rather than guessing `activity_type`.",
+    ])
     Path("eval/REPORT.md").write_text("\n".join(md_lines) + "\n", encoding="utf-8")
 
     # Write Honest Failure Disclosure Doc
@@ -278,6 +282,7 @@ def run_suite() -> dict[str, Any]:
         ])
     fd_lines.extend([
         "### Benchmark Honesty Note",
+        "- **`S05` conservative stop:** *\"Dry spice export business...\"* stays `PENDING_REQUIRED_FACTS` because it omits `activity_type` (`manufacturing` vs `packaged_retail_trading`).",
         "- Audio fixtures in `eval/datasets/audio/` validate the deterministic WAV SNR/clipping/quiet quality gate. Before final stage judging, teams must supplement these with **real human-recorded noisy Hinglish/regional-language speech** scored with WER/CER against a live Indian ASR provider (`SARVAM_API_KEY` or Bhashini).",
         "- Regulatory thresholds in `packs/fssai_msme_v1/` are an **illustrative reference snapshot** — always swap in the organizer-approved official pack before final evaluation.",
     ])

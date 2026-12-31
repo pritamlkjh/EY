@@ -93,23 +93,28 @@ class NavigatorService:
                 key = p["fact_key"]
                 ev_ref = EvidenceRef(**p["evidence_ref"]) if p.get("evidence_ref") else None
                 prev = facts.get(key)
-                conf_vals = []
-                if prev:
+                conf_vals: list[dict[str, Any]] = []
+                if prev and prev.status == "CONFLICTING" and prev.conflicting_values:
+                    conf_vals.extend(prev.conflicting_values)
+                elif prev:
                     conf_vals.append(
                         {
                             "value": prev.value,
                             "source_type": prev.evidence_refs[-1].type if prev.evidence_refs else "prior",
                             "excerpt": prev.evidence_refs[-1].verbatim_excerpt if prev.evidence_refs else "",
+                            "file_name": prev.evidence_refs[-1].file_name if prev.evidence_refs else None,
                         }
                     )
-                conf_vals.append(
-                    {
-                        "value": p["incoming_value"],
-                        "source_type": ev_ref.type if ev_ref else "document",
-                        "excerpt": ev_ref.verbatim_excerpt if ev_ref else "",
-                        "file_name": ev_ref.file_name if ev_ref else None,
-                    }
-                )
+                incoming_entry = {
+                    "value": p["incoming_value"],
+                    "source_type": ev_ref.type if ev_ref else "document",
+                    "excerpt": ev_ref.verbatim_excerpt if ev_ref else "",
+                    "file_name": ev_ref.file_name if ev_ref else None,
+                }
+                seen = {(str(c.get("value")), str(c.get("file_name") or c.get("source_type"))) for c in conf_vals}
+                sig = (str(incoming_entry["value"]), str(incoming_entry["file_name"] or incoming_entry["source_type"]))
+                if sig not in seen:
+                    conf_vals.append(incoming_entry)
                 refs = list(prev.evidence_refs) if prev else []
                 if ev_ref:
                     refs.append(ev_ref)
@@ -525,11 +530,13 @@ class NavigatorService:
             "CONFLICT_RESOLVED",
             {"fact_key": fact_key, "chosen_value": chosen_value, "evidence_ref": ev_ref.model_dump()},
         )
+        facts_after = self.reconstruct_facts(session_id)
+        still_conflicting = {k for k, f in facts_after.items() if f.status == "CONFLICTING"}
         for ev in self.store.get_evidence(session_id):
-            if ev["has_conflict"] and any(f["fact_key"] == fact_key for f in ev["extracted_fields"]):
+            ev_keys = {f["fact_key"] for f in ev["extracted_fields"]}
+            if ev["has_conflict"] and not (ev_keys & still_conflicting):
                 self.store.mark_evidence_conflict(ev["evidence_id"], False)
 
-        facts_after = self.reconstruct_facts(session_id)
         ev_idx_after = self._evidence_index(session_id)
         snap_after = evaluate_pack(pack, facts_after, ev_idx_after)
         diff = compute_pathway_diff(snap_before, snap_after, fact_key, old_val, chosen_value)
@@ -678,6 +685,53 @@ class NavigatorService:
     def build_pdf(self, session_id: str) -> bytes:
         dp = self.build_artifacts(session_id)
         return render_decision_pack_pdf(dp)
+
+    def update_language(self, session_id: str, language: str) -> dict[str, Any]:
+        meta = self.store.get_session(session_id)
+        if not meta:
+            raise KeyError(f"Session not found: {session_id}")
+        self.store.update_session_meta(session_id, language=language)
+        return self.get_session_state(session_id)
+
+    def record_audio_quality_notice(
+        self,
+        session_id: str,
+        language: str,
+        audio_quality: dict[str, Any],
+        elapsed_ms: float = 0.0,
+    ) -> dict[str, Any]:
+        meta = self.store.get_session(session_id)
+        if not meta:
+            raise KeyError(f"Session not found: {session_id}")
+        pack = self.get_pack(meta["pack_id"])
+        turn_id = self.store.next_turn_id(session_id)
+        lang = language or meta["language"]
+        if language and language != meta["language"]:
+            self.store.update_session_meta(session_id, language=language)
+        guidance = (
+            audio_quality.get("guidance_hi_en")
+            if lang.startswith("hi")
+            else audio_quality.get("guidance_en")
+        ) or audio_quality.get("guidance_en") or "Audio could not be transcribed clearly. Please retry."
+        status = audio_quality.get("quality_status", "UNREADABLE")
+        msg = f"Audio quality check ({status}): {guidance}"
+        cit_refs = [pack.clauses[s].model_dump() for s in pack.authority_policy.source_ids[:1] if s in pack.clauses]
+        self.store.add_message(
+            session_id,
+            turn_id,
+            "assistant",
+            msg,
+            lang,
+            {"audio_quality": audio_quality, "citations": cit_refs},
+        )
+        self.store.append_event(
+            session_id,
+            turn_id,
+            "TURN_COMPLETED",
+            {"audio_status": status, "transcript_empty": True},
+        )
+        self.store.log_telemetry(session_id, turn_id, "/voice", {"asr_ms": round(elapsed_ms, 2)}, elapsed_ms, 0.0, 0.0, "local_engine")
+        return self.get_session_state(session_id)
 
     def get_unit_economics(self) -> dict[str, Any]:
         return compute_unit_economics(self.pricing_path)
