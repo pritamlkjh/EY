@@ -99,6 +99,8 @@ def post_turn(session_id: str, req: TurnReq) -> dict[str, Any]:
         return service.process_user_turn(session_id, req.text, req.language, req.source_type)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 class SessionPatchReq(BaseModel):
@@ -111,6 +113,8 @@ def patch_session(session_id: str, req: SessionPatchReq) -> dict[str, Any]:
         return service.update_language(session_id, req.language)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.post("/api/sessions/{session_id}/voice")
@@ -143,20 +147,27 @@ async def post_voice(
             )
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
         return {
             "asr": asr.model_dump(),
             "asr_ms": asr_ms,
             "state": state,
         }
 
-    state = service.process_user_turn(
-        session_id=session_id,
-        text=asr.transcript,
-        language=language,
-        source_type="audio",
-        audio_quality=asr.audio_quality.model_dump(),
-        confidence_override=asr.confidence if asr.confidence > 0 else None,
-    )
+    try:
+        state = service.process_user_turn(
+            session_id=session_id,
+            text=asr.transcript,
+            language=language,
+            source_type="audio",
+            audio_quality=asr.audio_quality.model_dump(),
+            confidence_override=asr.confidence if asr.confidence > 0 else None,
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"asr": asr.model_dump(), "asr_ms": asr_ms, "state": state}
 
 

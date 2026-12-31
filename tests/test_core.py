@@ -441,4 +441,84 @@ def test_v12_wav24_tiny_png_traversal_and_escalation_lifecycle(tmp_path: Path) -
     assert prem_tickets3[0]["status"] == "OPEN"
 
 
+def test_v13_validation_pii_language_and_devanagari_pdf(tmp_path: Path) -> None:
+    import io
+    from pypdf import PdfReader
 
+    client = TestClient(app)
+    s = client.post("/api/sessions", json={"pack_id": "fssai_msme_v1", "language": "en"})
+    assert s.status_code == 200
+    sid = s.json()["session"]["session_id"]
+
+    # 1. Invalid fact types, ranges, bool-as-number, enum, fractional counts must return 400 and never brick session
+    bad_facts = [
+        ("annual_turnover_inr", "not-a-number"),
+        ("annual_turnover_inr", -5000),
+        ("annual_turnover_inr", True),
+        ("activity_type", "mining"),
+        ("potable_water_available", "yes"),
+        ("operating_states_count", -3),
+        ("operating_states_count", 1.5),
+    ]
+    for fk, val in bad_facts:
+        r = client.post(f"/api/sessions/{sid}/fact", json={"fact_key": fk, "value": val})
+        assert r.status_code == 400, f"Expected 400 for {fk}={val!r}, got {r.status_code}"
+    assert client.get(f"/api/sessions/{sid}").status_code == 200
+
+    # Valid whole-number float on integer count field is normalized cleanly
+    r_ok = client.post(f"/api/sessions/{sid}/fact", json={"fact_key": "operating_states_count", "value": 2.0})
+    assert r_ok.status_code == 200
+    assert r_ok.json()["facts"]["operating_states_count"]["value"] == 2
+
+    # 2. resolve-conflict rejects non-conflicting facts and bad types without bricking session
+    assert client.post(f"/api/sessions/{sid}/resolve-conflict", json={"fact_key": "annual_turnover_inr", "chosen_value": "bad"}).status_code == 400
+    assert client.post(f"/api/sessions/{sid}/resolve-conflict", json={"fact_key": "annual_turnover_inr", "chosen_value": 2500000}).status_code == 400
+    assert client.get(f"/api/sessions/{sid}").status_code == 200
+
+    # 3. End-to-end PII redaction across session, messages, artifact.json, audit.jsonl, and artifact.pdf
+    pii_tokens = ["9876543210", "ABCDE1234F", "1234 5678 9012", "1234 5678 90"]
+    sp = client.post(
+        "/api/sessions",
+        json={"pack_id": "fssai_msme_v1", "language": "en", "business_name": "Init 9876543210 ABCDE1234F 1234 5678 9012"},
+    )
+    assert sp.status_code == 200
+    sid_p = sp.json()["session"]["session_id"]
+    tp = client.post(
+        f"/api/sessions/{sid_p}/turn",
+        json={"text": "My business name is Spice King 9876543210 ABCDE1234F 1234 5678 9012"},
+    )
+    assert tp.status_code == 200
+
+    aj_txt = client.get(f"/api/sessions/{sid_p}/artifact.json").text
+    ajl_txt = client.get(f"/api/sessions/{sid_p}/audit.jsonl").text
+    pdf_bytes = client.get(f"/api/sessions/{sid_p}/artifact.pdf").content
+    pdf_txt = "\n".join(p.extract_text() or "" for p in PdfReader(io.BytesIO(pdf_bytes)).pages)
+    session_blob = tp.text
+
+    for tok in pii_tokens:
+        assert tok not in sp.text, f"PII leaked in create_session: {tok}"
+        assert tok not in session_blob, f"PII leaked in turn/session response: {tok}"
+        assert tok not in aj_txt, f"PII leaked in artifact.json: {tok}"
+        assert tok not in ajl_txt, f"PII leaked in audit.jsonl: {tok}"
+        assert tok not in pdf_txt, f"PII leaked in artifact.pdf: {tok}"
+
+    # 4. Language validation across create, patch, turn, and voice — plus pack-switch with Hindi works
+    assert client.post("/api/sessions", json={"pack_id": "fssai_msme_v1", "language": "zz-invalid"}).status_code == 400
+    assert client.patch(f"/api/sessions/{sid}", json={"language": "zz-invalid"}).status_code == 400
+    assert client.post(f"/api/sessions/{sid}/turn", json={"text": "hello", "language": "zz-invalid"}).status_code == 400
+    assert client.post(
+        f"/api/sessions/{sid}/voice",
+        data={"client_transcript": "", "language": "zz-invalid"},
+    ).status_code == 400
+    assert client.post("/api/sessions", json={"pack_id": "shop_est_mini_v1", "language": "hi"}).status_code == 200
+
+    # 5. Devanagari text in PDF embeds real Unicode glyphs instead of replacement boxes
+    sh = client.post(
+        "/api/sessions",
+        json={"pack_id": "fssai_msme_v1", "language": "hi", "business_name": "अन्नपूर्णा मसाला & <टेस्ट>"},
+    )
+    assert sh.status_code == 200
+    pdf_hi = client.get(f"/api/sessions/{sh.json()['session']['session_id']}/artifact.pdf").content
+    txt_hi = "\n".join(p.extract_text() or "" for p in PdfReader(io.BytesIO(pdf_hi)).pages)
+    assert "■" not in txt_hi
+    assert "अ" in txt_hi and "<" in txt_hi

@@ -3,7 +3,9 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 from xml.sax.saxutils import escape as xml_escape
 
@@ -11,6 +13,8 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (
     HRFlowable,
     Paragraph,
@@ -22,6 +26,64 @@ from reportlab.platypus import (
 
 from backend.guardrails.boundary import redact_pii
 from backend.models.pack import LoadedPack
+
+
+def _register_unicode_fonts() -> tuple[str, str]:
+    """Register a Unicode/Devanagari-capable TTF font family if installed, else fall back to Helvetica."""
+    candidates: list[tuple[str, str, str, str]] = []
+    env_font = os.getenv("PDF_UNICODE_FONT_PATH", "").strip()
+    if env_font:
+        candidates.append((env_font, env_font, env_font, env_font))
+    candidates.extend([
+        (
+            "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
+            "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf",
+            "/usr/share/fonts/truetype/freefont/FreeSansOblique.ttf",
+            "/usr/share/fonts/truetype/freefont/FreeSansBoldOblique.ttf",
+        ),
+        (
+            "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf",
+            "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf",
+            "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf",
+            "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf",
+        ),
+    ])
+    family_name = "VoiceSetuUnicode"
+    for reg_path, bold_path, ital_path, bi_path in candidates:
+        if not Path(reg_path).is_file():
+            continue
+        try:
+            pdfmetrics.registerFont(TTFont(f"{family_name}", reg_path))
+            b_src = bold_path if Path(bold_path).is_file() else reg_path
+            i_src = ital_path if Path(ital_path).is_file() else reg_path
+            bi_src = bi_path if Path(bi_path).is_file() else b_src
+            pdfmetrics.registerFont(TTFont(f"{family_name}-Bold", b_src))
+            pdfmetrics.registerFont(TTFont(f"{family_name}-Italic", i_src))
+            pdfmetrics.registerFont(TTFont(f"{family_name}-BoldItalic", bi_src))
+            pdfmetrics.registerFontFamily(
+                family_name,
+                normal=family_name,
+                bold=f"{family_name}-Bold",
+                italic=f"{family_name}-Italic",
+                boldItalic=f"{family_name}-BoldItalic",
+            )
+            return family_name, f"{family_name}-Bold"
+        except Exception:
+            continue
+    return "Helvetica", "Helvetica-Bold"
+
+
+_PDF_FONT, _PDF_FONT_BOLD = _register_unicode_fonts()
+
+
+def _redact_obj(obj: Any) -> Any:
+    if isinstance(obj, str):
+        return redact_pii(obj)
+    if isinstance(obj, dict):
+        return {k: _redact_obj(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_redact_obj(item) for item in obj]
+    return obj
 
 
 def build_decision_pack_json(
@@ -36,12 +98,12 @@ def build_decision_pack_json(
     events: list[dict[str, Any]],
 ) -> dict[str, Any]:
     """Build hash-signed, schema-structured Regulatory-Readiness Decision Pack JSON."""
-    fmap = pack.fact_map()
-    business_name = (
+    raw_business_name = (
         facts.get("business_name", {}).get("value")
         or session_meta.get("business_name")
         or pack.manifest.default_business_profile.get("business_name", "Fictional MSME")
     )
+    business_name = redact_pii(str(raw_business_name))
 
     # Draft mock submission (strictly from verified facts, NEVER fabricated!)
     mock_fields: dict[str, Any] = {}
@@ -50,7 +112,7 @@ def build_decision_pack_json(
         if f_rec and f_rec.get("status") != "CONFLICTING" and f_rec.get("value") is not None:
             mock_fields[fd.key] = {
                 "label": fd.label,
-                "value": redact_pii(str(f_rec["value"])) if fd.pii_level in {"medium", "high"} and isinstance(f_rec["value"], str) else f_rec["value"],
+                "value": redact_pii(f_rec["value"]) if isinstance(f_rec["value"], str) else f_rec["value"],
                 "verification_status": f_rec.get("status", "UNCONFIRMED"),
                 "evidence_count": len(f_rec.get("evidence_refs", [])),
             }
@@ -92,13 +154,13 @@ def build_decision_pack_json(
             "source_ids": snapshot.get("pathway_source_ids", []),
             "summary": snapshot.get("pathway_summary"),
         },
-        "pathway_change_history": diffs,
+        "pathway_change_history": _redact_obj(diffs),
         "facts_and_evidence": {
             k: {
                 "value": redact_pii(str(v.get("value"))) if isinstance(v.get("value"), str) else v.get("value"),
                 "status": v.get("status"),
-                "evidence_refs": v.get("evidence_refs", []),
-                "conflicting_values": v.get("conflicting_values", []),
+                "evidence_refs": _redact_obj(v.get("evidence_refs", [])),
+                "conflicting_values": _redact_obj(v.get("conflicting_values", [])),
             }
             for k, v in facts.items()
         },
@@ -112,13 +174,13 @@ def build_decision_pack_json(
                 "doc_type": e["doc_type"],
                 "quality_status": e["quality_status"],
                 "has_conflict": e["has_conflict"],
-                "extracted_fields": e["extracted_fields"],
+                "extracted_fields": _redact_obj(e["extracted_fields"]),
             }
             for e in evidence
         ],
         "ambiguities": snapshot.get("ambiguities", []),
-        "conflicts": snapshot.get("conflicts", []),
-        "escalations": escalations,
+        "conflicts": _redact_obj(snapshot.get("conflicts", [])),
+        "escalations": _redact_obj(escalations),
         "draft_mock_package": {
             "draft_type": draft_type,
             "portal_target_reference": pack.manifest.portal_reference,
@@ -171,12 +233,12 @@ def render_decision_pack_pdf(decision_pack: dict[str, Any]) -> bytes:
     border = colors.HexColor("#D6D3CB")
 
     styles = getSampleStyleSheet()
-    s_title = ParagraphStyle("t", parent=styles["Heading1"], fontSize=18, textColor=ink, spaceAfter=4)
-    s_sub = ParagraphStyle("sub", parent=styles["Normal"], fontSize=9.5, textColor=slate, spaceAfter=10)
-    s_h2 = ParagraphStyle("h2", parent=styles["Heading2"], fontSize=12.5, textColor=ink, spaceBefore=12, spaceAfter=6)
-    s_body = ParagraphStyle("b", parent=styles["Normal"], fontSize=9, leading=13, textColor=ink)
-    s_small = ParagraphStyle("sm", parent=styles["Normal"], fontSize=7.8, leading=10.5, textColor=slate)
-    s_warn = ParagraphStyle("w", parent=styles["Normal"], fontSize=8.5, leading=12, textColor=amber)
+    s_title = ParagraphStyle("t", parent=styles["Heading1"], fontName=_PDF_FONT_BOLD, fontSize=18, textColor=ink, spaceAfter=4)
+    s_sub = ParagraphStyle("sub", parent=styles["Normal"], fontName=_PDF_FONT, fontSize=9.5, textColor=slate, spaceAfter=10)
+    s_h2 = ParagraphStyle("h2", parent=styles["Heading2"], fontName=_PDF_FONT_BOLD, fontSize=12.5, textColor=ink, spaceBefore=12, spaceAfter=6)
+    s_body = ParagraphStyle("b", parent=styles["Normal"], fontName=_PDF_FONT, fontSize=9, leading=13, textColor=ink)
+    s_small = ParagraphStyle("sm", parent=styles["Normal"], fontName=_PDF_FONT, fontSize=7.8, leading=10.5, textColor=slate)
+    s_warn = ParagraphStyle("w", parent=styles["Normal"], fontName=_PDF_FONT, fontSize=8.5, leading=12, textColor=amber)
 
     story: list[Any] = []
 
@@ -329,7 +391,7 @@ def render_decision_pack_pdf(decision_pack: dict[str, Any]) -> bytes:
 
     def _add_footer(canvas, doc_obj):
         canvas.saveState()
-        canvas.setFont("Helvetica", 7.5)
+        canvas.setFont(_PDF_FONT, 7.5)
         canvas.setFillColor(slate)
         canvas.drawString(16 * mm, 9 * mm, f"SIMULATION DRAFT ONLY — NOT SUBMITTED TO {short_portal} — NOT AN OFFICIAL APPROVAL")
         canvas.drawRightString(A4[0] - 16 * mm, 9 * mm, f"Page {doc_obj.page}")

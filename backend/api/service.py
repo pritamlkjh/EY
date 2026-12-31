@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import os
 import time
 import uuid
@@ -17,7 +18,7 @@ from backend.guardrails.boundary import (
 )
 from backend.llm.extractor_explainer import extract_slots_local, generate_grounded_reply
 from backend.models.facts import EvaluationSnapshot, EvidenceRef, FactState
-from backend.models.pack import LoadedPack
+from backend.models.pack import FactDefinition, LoadedPack
 from backend.pack_loader import list_available_packs, load_pack
 from backend.rag.retriever import PackRetriever
 from backend.speech.normalizer import normalize_indian_text
@@ -60,6 +61,48 @@ class NavigatorService:
 
     def list_packs(self) -> list[dict[str, Any]]:
         return list_available_packs(self.packs_root)
+
+    def _validate_language(self, pack: LoadedPack, language: str) -> str:
+        allowed = {l.code for l in pack.manifest.supported_languages} or {"en", "hi-en", "hi"}
+        if not isinstance(language, str) or language not in allowed:
+            raise ValueError(
+                f"Unsupported language '{language}' for pack '{pack.manifest.pack_id}'. Allowed: {sorted(allowed)}"
+            )
+        return language
+
+    def _validate_fact_value(self, fact_def: FactDefinition, value: Any) -> Any:
+        ftype = fact_def.type
+        if ftype == "number":
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise ValueError(f"Fact '{fact_def.key}' must be a number, got {type(value).__name__}")
+            if not math.isfinite(value):
+                raise ValueError(f"Fact '{fact_def.key}' must be a finite number")
+            if value < 0:
+                raise ValueError(f"Fact '{fact_def.key}' cannot be negative")
+            if fact_def.unit in {"states", "workers"} or fact_def.key.endswith("_count"):
+                if isinstance(value, float):
+                    if not value.is_integer():
+                        raise ValueError(f"Fact '{fact_def.key}' must be a whole integer")
+                    return int(value)
+                return value
+            return value
+        if ftype == "boolean":
+            if not isinstance(value, bool):
+                raise ValueError(f"Fact '{fact_def.key}' must be a boolean, got {type(value).__name__}")
+            return value
+        if ftype == "enum":
+            if not isinstance(value, str) or value not in fact_def.enum_values:
+                raise ValueError(
+                    f"Fact '{fact_def.key}' must be one of {fact_def.enum_values}, got {value!r}"
+                )
+            return value
+        if ftype == "string":
+            if not isinstance(value, str):
+                raise ValueError(f"Fact '{fact_def.key}' must be a string, got {type(value).__name__}")
+            if len(value) > 200:
+                raise ValueError(f"Fact '{fact_def.key}' exceeds maximum length of 200 characters")
+            return redact_pii(value)
+        raise ValueError(f"Unsupported fact type '{ftype}' for '{fact_def.key}'")
 
     def reconstruct_facts(self, session_id: str) -> dict[str, FactState]:
         """Replay immutable event log to derive authoritative current fact state."""
@@ -205,7 +248,8 @@ class NavigatorService:
         self, pack_id: str = "fssai_msme_v1", language: str = "hi-en", business_name: str = ""
     ) -> dict[str, Any]:
         pack = self.get_pack(pack_id)
-        bname = business_name or pack.manifest.default_business_profile.get("business_name", "")
+        language = self._validate_language(pack, language)
+        bname = redact_pii(business_name or pack.manifest.default_business_profile.get("business_name", ""))
         sid = self.store.create_session(pack_id, language, bname)
         facts = self.reconstruct_facts(sid)
         snap = evaluate_pack(pack, facts)
@@ -302,6 +346,8 @@ class NavigatorService:
         pack = self.get_pack(meta["pack_id"])
         turn_id = self.store.next_turn_id(session_id)
 
+        if language is not None:
+            language = self._validate_language(pack, language)
         lang = language or meta["language"] or detect_language_mix(text)
         if language and language != meta["language"]:
             self.store.update_session_meta(session_id, language=language)
@@ -311,11 +357,11 @@ class NavigatorService:
             session_id,
             turn_id,
             "user",
-            text,
+            redact_pii(text),
             lang,
             {
                 "source_type": source_type,
-                "normalized_text": norm_text,
+                "normalized_text": redact_pii(norm_text),
                 "audio_quality": audio_quality,
             },
         )
@@ -375,14 +421,16 @@ class NavigatorService:
         changed_triggers: list[tuple[str, Any, Any]] = []
         for cand in extracted:
             key = cand["fact_key"]
-            val = cand["value"]
+            val = redact_pii(cand["value"]) if isinstance(cand["value"], str) else cand["value"]
+            cand["value"] = val
+            cand["verbatim_span"] = redact_pii(cand["verbatim_span"])
             conf = min(cand["confidence"], confidence_override) if confidence_override is not None else cand["confidence"]
             is_critical = fmap[key].critical if key in fmap else False
             ev_ref = EvidenceRef(
                 evidence_id=f"ev_{uuid.uuid4().hex[:8]}",
                 type="audio" if source_type == "audio" else "user_text",
                 location=f"turn {turn_id}",
-                verbatim_excerpt=redact_pii(cand["verbatim_span"]),
+                verbatim_excerpt=cand["verbatim_span"],
                 confidence=conf,
                 quality_status=(audio_quality or {}).get("quality_status", "READABLE"),
             )
@@ -414,7 +462,7 @@ class NavigatorService:
                     },
                 )
             if key == "business_name" and isinstance(val, str):
-                self.store.update_session_meta(session_id, business_name=val)
+                self.store.update_session_meta(session_id, business_name=redact_pii(val))
 
         # Stage 3: Deterministic Rule Engine + Diff
         tr = time.perf_counter()
@@ -494,8 +542,11 @@ class NavigatorService:
         if not meta:
             raise KeyError(f"Session not found: {session_id}")
         pack = self.get_pack(meta["pack_id"])
-        if fact_key not in pack.fact_map():
+        fmap = pack.fact_map()
+        if fact_key not in fmap:
             raise ValueError(f"Unknown fact_key '{fact_key}' for pack '{pack.manifest.pack_id}'")
+        if value is not None:
+            value = self._validate_fact_value(fmap[fact_key], value)
         turn_id = self.store.next_turn_id(session_id)
 
         facts_before = self.reconstruct_facts(session_id)
@@ -507,7 +558,7 @@ class NavigatorService:
             evidence_id=f"ev_{uuid.uuid4().hex[:8]}",
             type="user_tap",
             location=f"ui_confirm turn {turn_id}",
-            verbatim_excerpt=f"User confirmed {fact_key} = {value if value is not None else (prev.value if prev else None)}",
+            verbatim_excerpt=redact_pii(f"User confirmed {fact_key} = {value if value is not None else (prev.value if prev else None)}"),
             confidence=1.0,
             quality_status="READABLE",
         )
@@ -525,6 +576,8 @@ class NavigatorService:
                     "evidence_ref": ev_ref.model_dump(),
                 },
             )
+            if fact_key == "business_name" and isinstance(value, str):
+                self.store.update_session_meta(session_id, business_name=value)
             facts_after = self.reconstruct_facts(session_id)
             snap_after = evaluate_pack(pack, facts_after, ev_idx)
             diff = compute_pathway_diff(snap_before, snap_after, fact_key, prev.value if prev else None, value)
@@ -557,10 +610,14 @@ class NavigatorService:
         if not meta:
             raise KeyError(f"Session not found: {session_id}")
         pack = self.get_pack(meta["pack_id"])
-        if fact_key not in pack.fact_map():
+        fmap = pack.fact_map()
+        if fact_key not in fmap:
             raise ValueError(f"Unknown fact_key '{fact_key}' for pack '{pack.manifest.pack_id}'")
+        chosen_value = self._validate_fact_value(fmap[fact_key], chosen_value)
         turn_id = self.store.next_turn_id(session_id)
         facts_before = self.reconstruct_facts(session_id)
+        if fact_key not in facts_before or facts_before[fact_key].status != "CONFLICTING":
+            raise ValueError(f"No active conflict to resolve for fact '{fact_key}'")
         ev_idx = self._evidence_index(session_id)
         old_val = facts_before[fact_key].value if fact_key in facts_before else None
         # Evaluate baseline snapshot using the pre-conflict value so judges see the true pathway switch diff
@@ -575,7 +632,7 @@ class NavigatorService:
             evidence_id=f"ev_{uuid.uuid4().hex[:8]}",
             type="user_tap",
             location=f"conflict_resolution turn {turn_id}",
-            verbatim_excerpt=f"User resolved conflict on {fact_key}: selected {chosen_value}",
+            verbatim_excerpt=redact_pii(f"User resolved conflict on {fact_key}: selected {chosen_value}"),
             confidence=1.0,
             quality_status="READABLE",
         )
@@ -585,6 +642,8 @@ class NavigatorService:
             "CONFLICT_RESOLVED",
             {"fact_key": fact_key, "chosen_value": chosen_value, "evidence_ref": ev_ref.model_dump()},
         )
+        if fact_key == "business_name" and isinstance(chosen_value, str):
+            self.store.update_session_meta(session_id, business_name=chosen_value)
         facts_after = self.reconstruct_facts(session_id)
         still_conflicting = {k for k, f in facts_after.items() if f.status == "CONFLICTING"}
         for ev in self.store.get_evidence(session_id):
@@ -680,6 +739,14 @@ class NavigatorService:
                     },
                 )
 
+        safe_extracted_fields = [
+            {
+                **f,
+                "value": redact_pii(f["value"]) if isinstance(f.get("value"), str) else f.get("value"),
+                "verbatim_excerpt": redact_pii(str(f.get("verbatim_excerpt", ""))),
+            }
+            for f in extracted_fields
+        ]
         record = {
             "evidence_id": evidence_id,
             "session_id": session_id,
@@ -688,7 +755,7 @@ class NavigatorService:
             "mime_type": mime_type,
             "quality_status": quality["quality_status"],
             "quality_metrics": quality,
-            "extracted_fields": extracted_fields,
+            "extracted_fields": safe_extracted_fields,
             "verbatim_text": redact_pii(text[:1500]),
             "has_conflict": has_conflict,
             "stored_path": str(out_path),
@@ -752,6 +819,8 @@ class NavigatorService:
         meta = self.store.get_session(session_id)
         if not meta:
             raise KeyError(f"Session not found: {session_id}")
+        pack = self.get_pack(meta["pack_id"])
+        language = self._validate_language(pack, language)
         self.store.update_session_meta(session_id, language=language)
         return self.get_session_state(session_id)
 
@@ -767,6 +836,8 @@ class NavigatorService:
             raise KeyError(f"Session not found: {session_id}")
         pack = self.get_pack(meta["pack_id"])
         turn_id = self.store.next_turn_id(session_id)
+        if language:
+            language = self._validate_language(pack, language)
         lang = language or meta["language"]
         if language and language != meta["language"]:
             self.store.update_session_meta(session_id, language=language)

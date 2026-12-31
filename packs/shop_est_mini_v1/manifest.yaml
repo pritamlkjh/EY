@@ -18,6 +18,8 @@ supported_languages:
     label: "English"
   - code: "hi-en"
     label: "Hinglish"
+  - code: "hi"
+    label: "हिन्दी (Hindi)"
 portal_reference: "Maharashtra Labour Portal / Aaple Sarkar (Simulated Draft — Not Connected)"
 short_portal_name: "Aaple Sarkar"
 disclaimer: "Portability test pack — simulation only."

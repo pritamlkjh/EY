@@ -233,11 +233,13 @@ def extract_slots_local(
             if num is not None:
                 add("daily_production_kg", float(num), norm, 0.85)
 
-    # 12. Business name (simple cue)
+    # 12. Business name (simple cue) — redact PII on the full match before truncating
     if "business_name" in allowed_keys:
-        m_bn = re.search(r"(?:business name is|company name is|naam hai|called|named)\s+([A-Za-z0-9&.,' -]{3,45})", norm, re.IGNORECASE)
+        m_bn = re.search(r"(?:business name is|company name is|naam hai|called|named)\s+([A-Za-z0-9&.,' -]{3,120})", norm, re.IGNORECASE)
         if m_bn:
-            add("business_name", m_bn.group(1).strip(" .,"), m_bn.group(0), 0.86)
+            from backend.guardrails.boundary import redact_pii
+            clean_name = redact_pii(m_bn.group(1)).strip(" .,")[:45]
+            add("business_name", clean_name, redact_pii(m_bn.group(0)), 0.86)
 
     # Deduplicate keeping last/highest-confidence entry per fact_key
     dedup: dict[str, dict[str, Any]] = {}
