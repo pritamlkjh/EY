@@ -1,0 +1,31 @@
+# EY Techathon 7.0 — Build Progress Tracker
+
+> Master source of truth: [MASTER_PLAN.md](./MASTER_PLAN.md)
+> Rule: Finish, verify, and tick off each small part before moving to the next.
+
+## Locked Decisions (Part 0 Complete)
+- **Selected Track:** `[ ] PS1  [ ] PS2  [x] PS3 (Challenge III: AI for every business)`
+- **Source Pack:** `fssai_msme_v1` (illustrative reference snapshot) + `shop_est_mini_v1` (portability proof) — swappable with official organizer pack under `/packs/<pack_id>/`
+- **Target Languages / Code-Mix:** `Hinglish (HI+EN) + Hindi (Devanagari) + English (IN)`
+- **Speech Provider (ASR/TTS):** `local_browser_hybrid` default + pluggable `SARVAM_API_KEY` live hook
+- **LLM / VLM Provider:** `local_deterministic_lexicon` default + pluggable `GEMINI_API_KEY` / `OPENAI_API_KEY` hooks
+- **Project Repo Path:** `/home/antigravity/ey-techathon-msme-navigator`
+- **Target Demo Format:** Live interactive local web app (FastAPI + Vite React TS + Vanilla CSS) + PDF/JSON deliverables
+
+## Small-Part Execution Checklist
+- [x] **Part 0:** Scope, track, language, provider & repo skeleton locked (`DECISIONS.md`)
+- [x] **Part 1:** Pack contract, schemas, ingestion chunker, validator + `fssai_msme_v1` + `shop_est_mini_v1` proof pack
+- [x] **Part 2:** Event-sourced fact store, safe AST deterministic rule engine, FSM, contradiction detector, pathway change diff
+- [x] **Part 3:** Authority boundary guardrail (`NAVIGATE/REFUSE/ESCALATE`), Citation Verifier Gate, Escalation Ticket, PII redaction
+- [x] **Part 4:** Pluggable Indian-language ASR/TTS adapter, WAV SNR/clipping/quiet quality gate, Indian currency/number normalizer, critical-fact read-back
+- [x] **Part 5:** Vision/document quality gate (NumPy/Pillow Laplacian blur/dark/glare/res), PDF extractor, evidence span linking
+- [x] **Part 6:** Pack-scoped BM25 RAG, constrained multilingual slot extractor, citation-verified plain-language explainer
+- [x] **Part 7:** Voice-first accessible React + TS + Vanilla CSS UI (guided flow, read-back confirm chips, conflict resolver, pathway diff, evidence fixtures, source drawer, audit & eval tabs)
+- [x] **Part 8:** Decision-ready Artifact Generator (SHA-256 signed JSON + ReportLab printable watermarked PDF + mock submission draft)
+- [x] **Part 9:** Telemetry, per-stage latency tracker, INR/USD unit-economics ledger & 1K/10K/100K scaling calculator
+- [x] **Part 10:** Automated eval harness (`95.5%` vs `18.2%` baseline, `100%` unseen reality test, `100%` guardrails, `0%` fabricated citations), fixtures, `FAILURE_DISCLOSURE.md`
+- [x] **Part 11:** Demo script, README, ARCHITECTURE, UNIT_ECONOMICS, AUTHORITY_AND_ETHICS docs, launcher script (live browser QA in progress)
+
+## Session Log
+- `2026-12-30` — Analyzed all 3 EY Techathon 7.0 problem statement PDFs; created `MASTER_PLAN.md` and `PROGRESS_TRACKER.md`.
+- `2026-12-31` — Built complete PS3 VoiceSetu MSME Navigator end-to-end (`9/9 pytest` passing, `95.5% vs 18.2%` eval, clean `tsc && vite build`).

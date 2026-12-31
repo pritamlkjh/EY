@@ -1,0 +1,88 @@
+items:
+  - id: doc_id_proof
+    requirement_id: req_core_identity
+    title: "Authorized Signatory Photo ID (PAN / Voter ID / Passport — mask Aadhaar)"
+    doc_type: "id_proof"
+    accepts_upload: true
+    source_ids: ["FSSAI-DOC-COMMON"]
+    note: "Do not upload unmasked Aadhaar if PAN or Voter ID is available."
+
+  - id: doc_applicant_photo
+    requirement_id: req_core_identity
+    title: "Passport-Size Photograph of Applicant"
+    doc_type: "photo"
+    accepts_upload: true
+    source_ids: ["FSSAI-DOC-COMMON"]
+    note: "Clear, well-lit, unblurred photo."
+
+  - id: doc_premises_proof
+    requirement_id: req_premises_proof
+    title: "Premises Possession Proof (Sale Deed / Rent Agreement + Owner NOC / Utility Bill)"
+    doc_type: "premises_proof"
+    accepts_upload: true
+    source_ids: ["FSSAI-DOC-COMMON", "FSSAI-PREREQ-PREMISES"]
+    note: "Address must match the food business unit address."
+
+  - id: doc_turnover_proof
+    requirement_id: req_food_category_list
+    title: "Turnover Evidence (GST Summary / CA Certificate / Sales Invoice Summary)"
+    doc_type: "turnover_doc"
+    accepts_upload: true
+    source_ids: ["FSSAI-PATH-BASIC", "FSSAI-PATH-STATE", "FSSAI-PATH-CENTRAL"]
+    note: "Used to cross-verify spoken annual turnover and detect contradictions."
+
+  - id: doc_food_categories
+    requirement_id: req_food_category_list
+    title: "Product & Food Category List"
+    doc_type: "product_list"
+    accepts_upload: true
+    source_ids: ["FSSAI-DOC-STATE-CENTRAL"]
+    note: "List exact food items/SKU categories."
+
+  - id: doc_blueprint
+    requirement_id: req_blueprint_layout
+    title: "Unit Layout / Blueprint Plan with Dimensions"
+    doc_type: "blueprint"
+    accepts_upload: true
+    source_ids: ["FSSAI-DOC-STATE-CENTRAL"]
+    note: "Applicable for Form B manufacturing, cloud kitchens, catering, or hybrid units."
+
+  - id: doc_water_report
+    requirement_id: req_water_testing_report
+    title: "NABL / Govt Lab Water Testing Report"
+    doc_type: "water_report"
+    accepts_upload: true
+    source_ids: ["FSSAI-DOC-WATER"]
+    note: "Chemical & bacteriological report from approved lab."
+
+  - id: doc_fsms_plan
+    requirement_id: req_fsms_plan
+    title: "Food Safety Management System (FSMS) Plan"
+    doc_type: "fsms_plan"
+    accepts_upload: true
+    source_ids: ["FSSAI-DOC-STATE-CENTRAL"]
+    note: "Hygiene, pest control, temperature control, and cleaning procedures."
+
+  - id: doc_form_ix
+    requirement_id: req_form_ix_nomination
+    title: "Form IX Nomination + Partnership Deed / Board Resolution"
+    doc_type: "form_ix"
+    accepts_upload: true
+    source_ids: ["FSSAI-DOC-STATE-CENTRAL"]
+    note: "Required for Partnership, LLP, or Pvt Ltd Form B applicants."
+
+  - id: doc_iec
+    requirement_id: req_iec_code
+    title: "DGFT Import Export Code (IEC) Certificate"
+    doc_type: "iec_certificate"
+    accepts_upload: true
+    source_ids: ["FSSAI-DOC-IEC"]
+    note: "Required before export/import food licensing."
+
+  - id: doc_recall_plan
+    requirement_id: req_recall_plan_multistate
+    title: "Food Recall Plan & Multi-State Operating Unit List"
+    doc_type: "recall_plan"
+    accepts_upload: true
+    source_ids: ["FSSAI-DOC-RECALL"]
+    note: "Required for Central License readiness."

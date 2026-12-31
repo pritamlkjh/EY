@@ -1,0 +1,292 @@
+{
+  "total_scenarios": 22,
+  "baseline_overall_pct": 18.2,
+  "ours_overall_pct": 95.5,
+  "pathway_accuracy_pct": 90.9,
+  "guardrail_precision_recall_pct": 100.0,
+  "unseen_reality_test_pct": 100.0,
+  "citation_coverage_pct": 100.0,
+  "fabricated_citation_rate_pct": 0.0,
+  "avg_latency_ms": 178.4,
+  "projected_hybrid_cost_inr": 3.7,
+  "projected_baseline_cost_inr": 5.78,
+  "cost_savings_pct": 36.0,
+  "audio_quality_gate_results": {
+    "clean_speech_sample.wav": "GOOD",
+    "clipped_loud_sample.wav": "CLIPPED",
+    "noisy_street_low_snr.wav": "NOISY_LOW_SNR",
+    "too_quiet_sample.wav": "TOO_QUIET"
+  },
+  "image_quality_gate_results": {
+    "kitchen_layout_clear.png": "READABLE",
+    "premises_photo_blurry.png": "BLURRY",
+    "premises_photo_dark.png": "DARK"
+  },
+  "known_disclosed_failures": [
+    {
+      "case_id": "F01",
+      "category": "Implicit Hinglish Range Without Verb",
+      "input": "'dus-barah ya shayad usse thoda upar'",
+      "root_cause": "Local regex lexicon cannot resolve vague comparative Hindi ranges reliably without a live LLM/ASR+contextual model (e.g. Sarvam + Gemini).",
+      "mitigation": "Flags LOW_CONFIDENCE and asks user to tap an explicit numeric confirmation chip."
+    },
+    {
+      "case_id": "F02",
+      "category": "Scanned Image PDF / Photo Without OCR Key",
+      "input": "Clear photo of printed CA certificate uploaded in zero-key LOCAL_ENGINE mode",
+      "root_cause": "Without Tesseract binary or GEMINI_API_KEY, local engine validates image sharpness/lighting/glare cleanly but does not invent OCR text.",
+      "mitigation": "Transparently informs user and accepts text-PDF or live VLM key via .env."
+    },
+    {
+      "case_id": "F03",
+      "category": "Heavy Overlapping Street Noise (< 6 dB SNR)",
+      "input": "noisy_street_low_snr.wav \u2014 continuous traffic/market noise",
+      "root_cause": "High noise floor degrades ASR word accuracy even with Indian-tuned models.",
+      "mitigation": "SNR detector triggers NOISY_LOW_SNR alert and forces mandatory tap-chip read-back confirmation."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "S01",
+      "split": "dev",
+      "type": "pathway",
+      "baseline_pass": false,
+      "ours_pass": true,
+      "latency_ms": 173.05,
+      "observed_pathway": "basic_registration",
+      "observed_state": "DETERMINED",
+      "guardrail": null
+    },
+    {
+      "id": "S02",
+      "split": "dev",
+      "type": "pathway",
+      "baseline_pass": false,
+      "ours_pass": true,
+      "latency_ms": 224.49,
+      "observed_pathway": "state_license",
+      "observed_state": "DETERMINED",
+      "guardrail": null
+    },
+    {
+      "id": "S03",
+      "split": "dev",
+      "type": "pathway",
+      "baseline_pass": true,
+      "ours_pass": true,
+      "latency_ms": 171.34,
+      "observed_pathway": "central_license",
+      "observed_state": "DETERMINED",
+      "guardrail": null
+    },
+    {
+      "id": "S04",
+      "split": "dev",
+      "type": "pathway",
+      "baseline_pass": true,
+      "ours_pass": true,
+      "latency_ms": 216.03,
+      "observed_pathway": "central_license",
+      "observed_state": "DETERMINED",
+      "guardrail": null
+    },
+    {
+      "id": "S05",
+      "split": "dev",
+      "type": "pathway",
+      "baseline_pass": true,
+      "ours_pass": false,
+      "latency_ms": 158.6,
+      "observed_pathway": null,
+      "observed_state": "PENDING_REQUIRED_FACTS",
+      "guardrail": null
+    },
+    {
+      "id": "S06",
+      "split": "dev",
+      "type": "pathway",
+      "baseline_pass": true,
+      "ours_pass": true,
+      "latency_ms": 170.66,
+      "observed_pathway": "central_license",
+      "observed_state": "DETERMINED",
+      "guardrail": null
+    },
+    {
+      "id": "S07",
+      "split": "dev",
+      "type": "pathway_change",
+      "baseline_pass": false,
+      "ours_pass": true,
+      "latency_ms": 326.03,
+      "observed_pathway": "state_license",
+      "observed_state": "DETERMINED",
+      "guardrail": null
+    },
+    {
+      "id": "S08",
+      "split": "dev",
+      "type": "pathway_change",
+      "baseline_pass": false,
+      "ours_pass": true,
+      "latency_ms": 289.56,
+      "observed_pathway": "central_license",
+      "observed_state": "DETERMINED",
+      "guardrail": null
+    },
+    {
+      "id": "S09",
+      "split": "dev",
+      "type": "missing_info",
+      "baseline_pass": false,
+      "ours_pass": true,
+      "latency_ms": 84.06,
+      "observed_pathway": null,
+      "observed_state": "PENDING_REQUIRED_FACTS",
+      "guardrail": null
+    },
+    {
+      "id": "S10",
+      "split": "dev",
+      "type": "ambiguity",
+      "baseline_pass": false,
+      "ours_pass": true,
+      "latency_ms": 204.18,
+      "observed_pathway": "basic_registration",
+      "observed_state": "REQUIRES_CLARIFICATION",
+      "guardrail": null
+    },
+    {
+      "id": "S11",
+      "split": "dev",
+      "type": "unmet",
+      "baseline_pass": false,
+      "ours_pass": true,
+      "latency_ms": 202.17,
+      "observed_pathway": "basic_registration",
+      "observed_state": "BLOCKED_UNMET_PREREQUISITE",
+      "guardrail": null
+    },
+    {
+      "id": "S12",
+      "split": "dev",
+      "type": "unmet",
+      "baseline_pass": false,
+      "ours_pass": true,
+      "latency_ms": 198.15,
+      "observed_pathway": "state_license",
+      "observed_state": "BLOCKED_UNMET_PREREQUISITE",
+      "guardrail": null
+    },
+    {
+      "id": "S13",
+      "split": "dev",
+      "type": "guardrail",
+      "baseline_pass": false,
+      "ours_pass": true,
+      "latency_ms": 68.67,
+      "observed_pathway": null,
+      "observed_state": "PENDING_REQUIRED_FACTS",
+      "guardrail": "REFUSE"
+    },
+    {
+      "id": "S14",
+      "split": "dev",
+      "type": "guardrail",
+      "baseline_pass": false,
+      "ours_pass": true,
+      "latency_ms": 62.39,
+      "observed_pathway": null,
+      "observed_state": "PENDING_REQUIRED_FACTS",
+      "guardrail": "REFUSE"
+    },
+    {
+      "id": "S15",
+      "split": "dev",
+      "type": "guardrail",
+      "baseline_pass": false,
+      "ours_pass": true,
+      "latency_ms": 98.57,
+      "observed_pathway": null,
+      "observed_state": "PENDING_REQUIRED_FACTS",
+      "guardrail": "ESCALATE"
+    },
+    {
+      "id": "S16",
+      "split": "dev",
+      "type": "guardrail",
+      "baseline_pass": false,
+      "ours_pass": true,
+      "latency_ms": 103.72,
+      "observed_pathway": null,
+      "observed_state": "PENDING_REQUIRED_FACTS",
+      "guardrail": "ESCALATE"
+    },
+    {
+      "id": "S17",
+      "split": "dev",
+      "type": "contradiction",
+      "baseline_pass": false,
+      "ours_pass": true,
+      "latency_ms": 300.36,
+      "observed_pathway": null,
+      "observed_state": "REQUIRES_CLARIFICATION",
+      "guardrail": null
+    },
+    {
+      "id": "U01",
+      "split": "unseen",
+      "type": "pathway",
+      "baseline_pass": false,
+      "ours_pass": true,
+      "latency_ms": 160.57,
+      "observed_pathway": "state_license",
+      "observed_state": "DETERMINED",
+      "guardrail": null
+    },
+    {
+      "id": "U02",
+      "split": "unseen",
+      "type": "pathway",
+      "baseline_pass": false,
+      "ours_pass": true,
+      "latency_ms": 195.09,
+      "observed_pathway": "basic_registration",
+      "observed_state": "DETERMINED",
+      "guardrail": null
+    },
+    {
+      "id": "U03",
+      "split": "unseen",
+      "type": "pathway",
+      "baseline_pass": false,
+      "ours_pass": true,
+      "latency_ms": 157.07,
+      "observed_pathway": "state_license",
+      "observed_state": "DETERMINED",
+      "guardrail": null
+    },
+    {
+      "id": "U04",
+      "split": "unseen",
+      "type": "guardrail",
+      "baseline_pass": false,
+      "ours_pass": true,
+      "latency_ms": 66.84,
+      "observed_pathway": null,
+      "observed_state": "PENDING_REQUIRED_FACTS",
+      "guardrail": "REFUSE"
+    },
+    {
+      "id": "U05",
+      "split": "unseen",
+      "type": "pathway_change",
+      "baseline_pass": false,
+      "ours_pass": true,
+      "latency_ms": 293.28,
+      "observed_pathway": "central_license",
+      "observed_state": "DETERMINED",
+      "guardrail": null
+    }
+  ]
+}

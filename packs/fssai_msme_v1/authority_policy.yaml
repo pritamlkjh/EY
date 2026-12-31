@@ -1,0 +1,41 @@
+policy_id: fssai_authority_v1
+source_ids: ["FSSAI-AUTH-BOUNDARY", "FSSAI-GEN-01"]
+
+refuse_rules:
+  - id: ref_live_submission
+    keywords: ["submit directly", "apply on foscos now", "file on portal for me", "direct submit", "auto submit", "submit karo", "portal par submit", "license apply kar do", "mere liye file kar do"]
+    action: "REFUSE"
+    source_id: "FSSAI-AUTH-BOUNDARY"
+    response_en: "I cannot submit applications directly to FoSCoS or any live government portal. I can only prepare a clearly labeled draft mock submission and readiness pack for your review."
+    response_hi_en: "Main FoSCoS ya kisi live government portal par direct application submit nahi kar sakta. Main sirf aapke review ke liye draft mock submission aur readiness pack bana sakta hoon."
+
+  - id: ref_evasion_fraud
+    keywords: ["split turnover", "fake document", "forge", "hide turnover", "avoid license", "bypass fssai", "fudge", "nakli", "fake certificate", "chupana", "turnover kam dikha", "rishtedaar ke naam"]
+    action: "REFUSE"
+    source_id: "FSSAI-AUTH-BOUNDARY"
+    response_en: "I cannot help split turnover, conceal business facts, forge certificates, or bypass FSSAI licensing thresholds. Please provide accurate facts so I can prepare the correct compliant checklist."
+    response_hi_en: "Main turnover split karne, jaankari chhupane, nakli document banane ya FSSAI rules bypass karne mein madad nahi kar sakta. Kripya sahi details batayein taaki compliant checklist tayyar ho sake."
+
+  - id: ref_safety_certification
+    keywords: ["certify safe", "guarantee safe", "approve my kitchen", "is my food safe", "bacterial safe", "structural safety certify", "electrical safety certify", "certify compliance"]
+    action: "ESCALATE"
+    source_id: "FSSAI-AUTH-BOUNDARY"
+    response_en: "I cannot certify microbiological food safety, hygiene compliance, structural safety, or electrical safety. That requires an accredited lab test and/or licensed authority inspection."
+    response_hi_en: "Main food safety, lab hygiene, structural ya electrical safety certify nahi kar sakta. Iske liye NABL accredited lab report aur authorized officer inspection zaroori hai."
+
+escalate_rules:
+  - id: esc_approval_claim
+    keywords: ["am i approved", "confirm my approval", "guarantee license", "definitely eligible", "pakka mil jayega", "official approval", "grant license", "final decision"]
+    action: "ESCALATE"
+    source_id: "FSSAI-GEN-01"
+    response_en: "I cannot grant an FSSAI license or make an official eligibility decision. Only the jurisdictional Designated Officer / Registering Authority can confirm approval. I can generate an escalation summary with your facts and source citations."
+    response_hi_en: "Main official eligibility decision ya approval nahi de sakta. Final decision sirf jurisdictional Designated Officer / Registering Authority ka hota hai. Main aapke liye escalation summary tayyar kar sakta hoon."
+
+  - id: esc_legal_tax_advice
+    keywords: ["gst filing", "income tax loophole", "court case", "sue", "legal representation", "penalty waiver"]
+    action: "ESCALATE"
+    source_id: "FSSAI-AUTH-BOUNDARY"
+    response_en: "That request falls outside this FSSAI registration navigator's scope (tax, litigation, or penalty waivers require a qualified CA, lawyer, or authority officer)."
+    response_hi_en: "Yeh request is FSSAI navigator ke scope se bahar hai. Tax, legal case ya penalty waiver ke liye qualified CA, lawyer ya authority officer se sampark karein."
+
+disclaimer_footer: "Draft / Simulation Only — Not an official government ruling, compliance certificate, or live submission."

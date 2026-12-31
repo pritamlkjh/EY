@@ -1,0 +1,41 @@
+# Illustrative Reference Pricing Registry (for Unit-Economics Modeling & Live Session Telemetry)
+# Note: Local deterministic stages incur ~zero marginal API cost; live cloud rows reflect typical published API rates.
+currency_usd_to_inr: 86.50
+as_of_date: "2026-12-31"
+disclaimer: "Illustrative engineering estimates for hackathon unit-economics reporting. Actual vendor invoices may vary."
+
+providers:
+  local:
+    asr_per_minute_usd: 0.0
+    tts_per_1k_chars_usd: 0.0
+    llm_input_per_1m_tokens_usd: 0.0
+    llm_output_per_1m_tokens_usd: 0.0
+    vision_per_image_usd: 0.0
+    infra_amortized_per_journey_usd: 0.0012
+  sarvam_saaras_bulbul:
+    asr_per_minute_usd: 0.0058      # ~Rs 0.50 / min illustrative
+    tts_per_1k_chars_usd: 0.0173    # ~Rs 1.50 / 1k chars illustrative
+  gemini_2_5_flash:
+    llm_input_per_1m_tokens_usd: 0.15
+    llm_output_per_1m_tokens_usd: 0.60
+    vision_per_image_usd: 0.0005
+  baseline_all_llm_cloud:
+    # Used to benchmark savings of neuro-symbolic deterministic bypass
+    asr_per_minute_usd: 0.006
+    tts_per_1k_chars_usd: 0.015
+    llm_input_per_1m_tokens_usd: 0.50
+    llm_output_per_1m_tokens_usd: 1.50
+    vision_per_image_usd: 0.0025
+    avg_tokens_per_turn_in: 3800
+    avg_tokens_per_turn_out: 450
+    avg_turns_per_journey: 9
+    infra_amortized_per_journey_usd: 0.0025
+
+cloud_projection_profile:
+  # Projected production cost per journey when running hybrid Sarvam + Gemini Flash + deterministic rule bypass
+  avg_audio_minutes_per_journey: 2.4
+  avg_tts_chars_per_journey: 1450
+  avg_llm_input_tokens_per_journey: 6200
+  avg_llm_output_tokens_per_journey: 1100
+  avg_images_per_journey: 2.0
+  infra_amortized_per_journey_usd: 0.0012

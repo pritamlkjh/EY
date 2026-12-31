@@ -1,0 +1,11 @@
+policy_id: shop_est_authority_v1
+source_ids: ["SE-INTIMATION"]
+refuse_rules:
+  - id: ref_se_live
+    keywords: ["submit directly", "auto submit"]
+    action: "REFUSE"
+    source_id: "SE-INTIMATION"
+    response_en: "Cannot submit directly to any government portal."
+    response_hi_en: "Live government portal par direct submit nahi kar sakta."
+escalate_rules: []
+disclaimer_footer: "Simulation only."

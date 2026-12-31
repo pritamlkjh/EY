@@ -1,0 +1,25 @@
+pack_id: fssai_msme_v1
+version: "1.0.0"
+track: PS3
+title: "FSSAI Food Business Registration & Licensing Navigator"
+jurisdiction: "India (Central / State FoSCoS Framework)"
+status: "REFERENCE_SNAPSHOT"
+status_banner: "SIMULATION & NAVIGATION ONLY — Illustrative FSSAI snapshot pack. Not legal advice, not connected to FoSCoS, and not an official approval or eligibility decision."
+source_files:
+  - file: "sources/fssai_regulations_snapshot.md"
+    title: "FSSAI Licensing & Registration Regulations (2011) — Illustrative Reference Snapshot"
+    authority: "Food Safety and Standards Authority of India (Snapshot for EY Techathon 7.0)"
+    effective_note: "Replace with organizer-approved official PDF pack when provided."
+default_business_profile:
+  business_name: "Annapurna Masala & Tiffin Co."
+  city: "Pune"
+  state: "Maharashtra"
+  description: "Fictional MSME demo profile — synthetic data only."
+supported_languages:
+  - code: "en"
+    label: "English"
+  - code: "hi-en"
+    label: "Hinglish (Hindi + English)"
+  - code: "hi"
+    label: "हिन्दी (Hindi)"
+disclaimer: "This draft decision pack is prepared solely for regulatory readiness navigation using the loaded reference pack. It does NOT submit to FoSCoS and does NOT certify compliance or grant any registration/license."

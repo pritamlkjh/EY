@@ -1,0 +1,8 @@
+items:
+  - id: doc_se_proof
+    requirement_id: req_headcount_decl
+    title: "Premises Proof & Worker Declaration"
+    doc_type: "premises_proof"
+    accepts_upload: true
+    source_ids: ["SE-DOC"]
+    note: "Demo portability item."

@@ -1,0 +1,125 @@
+facts:
+  - key: business_name
+    label: "Business Name"
+    type: string
+    required_for_pathway: false
+    critical: false
+    pii_level: low
+    question_en: "What is the name of your food business?"
+    question_hi_en: "Aapke food business ka naam kya hai?"
+    question_hi: "आपके फूड बिज़नेस का नाम क्या है?"
+
+  - key: activity_type
+    label: "Primary Food Activity"
+    type: enum
+    enum_values: ["manufacturing", "cloud_kitchen", "catering", "packaged_retail_trading", "mixed_repack_blend"]
+    required_for_pathway: true
+    critical: true
+    pii_level: none
+    question_en: "What is your primary activity — manufacturing, cloud kitchen, catering, packaged retail trading, or mixed repacking/blending?"
+    question_hi_en: "Aapka main kaam kya hai — manufacturing, cloud kitchen, catering, packaged retail trading, ya mixed repacking/blending?"
+    question_hi: "आपका मुख्य काम क्या है — मैन्युफैक्चरिंग, क्लाउड किचन, कैटरिंग, पैकेज्ड रिटेल ट्रेडिंग, या मिक्स्ड रीपैकिंग/ब्लेंडिंग?"
+
+  - key: entity_type
+    label: "Business Entity Structure"
+    type: enum
+    enum_values: ["proprietorship", "partnership", "llp", "pvt_ltd"]
+    required_for_pathway: true
+    critical: true
+    pii_level: none
+    question_en: "What is your business structure — Proprietorship, Partnership, LLP, or Private Limited?"
+    question_hi_en: "Aapka business structure kya hai — Proprietorship, Partnership, LLP, ya Private Limited?"
+    question_hi: "आपकी बिज़नेस संरचना क्या है — प्रोप्राइटरशिप, पार्टनरशिप, LLP, या प्राइवेट लिमिटेड?"
+
+  - key: annual_turnover_inr
+    label: "Annual Food Turnover (INR)"
+    type: number
+    unit: "INR"
+    required_for_pathway: true
+    critical: true
+    pii_level: medium
+    question_en: "What is your expected or actual annual food business turnover in INR?"
+    question_hi_en: "Aapka saalana (annual) food business turnover lagbhag kitne rupaye hai?"
+    question_hi: "आपका वार्षिक फूड बिज़नेस टर्नओवर लगभग कितना है (रुपयों में)?"
+
+  - key: operating_states_count
+    label: "Number of Operating States / UTs"
+    type: number
+    unit: "states"
+    required_for_pathway: true
+    critical: true
+    pii_level: none
+    question_en: "In how many states or Union Territories do you operate or supply directly?"
+    question_hi_en: "Aap kitne states ya Union Territories mein operate ya direct supply karte hain?"
+    question_hi: "आप कितने राज्यों या केंद्र शासित प्रदेशों में काम या सीधी सप्लाई करते हैं?"
+
+  - key: has_import_export
+    label: "Import or Export of Food"
+    type: boolean
+    required_for_pathway: true
+    critical: true
+    pii_level: none
+    question_en: "Do you import or export any food products or ingredients?"
+    question_hi_en: "Kya aap koi food product ya ingredient import ya export karte hain?"
+    question_hi: "क्या आप कोई भी खाद्य उत्पाद या सामग्री आयात (import) या निर्यात (export) करते हैं?"
+
+  - key: is_ecommerce_platform
+    label: "Pan-India E-Commerce Platform"
+    type: boolean
+    required_for_pathway: true
+    critical: true
+    pii_level: none
+    question_en: "Do you operate a multi-state e-commerce food platform or sell packaged food interstate online?"
+    question_hi_en: "Kya aap pan-India e-commerce platform chalate hain ya interstate online packaged food bechte hain?"
+    question_hi: "क्या आप पैन-इंडिया ई-कॉमर्स प्लेटफॉर्म चलाते हैं या अन्य राज्यों में ऑनलाइन पैकेज्ड फूड बेचते हैं?"
+
+  - key: lists_on_third_party_aggregator
+    label: "Lists on Delivery Aggregator (Ambiguity Check)"
+    type: boolean
+    required_for_pathway: false
+    critical: false
+    pii_level: none
+    question_en: "Are you listing on a third-party food delivery aggregator or marketplace app?"
+    question_hi_en: "Kya aap Swiggy/Zomato ya kisi third-party marketplace app par list kar rahe hain?"
+    question_hi: "क्या आप किसी थर्ड-पार्टी डिलीवरी एग्रीगेटर या मार्केटप्लेस ऐप पर लिस्ट कर रहे हैं?"
+
+  - key: uses_water_as_ingredient
+    label: "Uses Water as Ingredient / Processing"
+    type: boolean
+    required_for_pathway: false
+    critical: false
+    pii_level: none
+    question_en: "Do you use water as an ingredient or for direct cooking/processing?"
+    question_hi_en: "Kya aap khana banane, processing ya ingredient ke liye paani ka use karte hain?"
+    question_hi: "क्या आप खाना बनाने, प्रोसेसिंग या सामग्री के रूप में पानी का उपयोग करते हैं?"
+
+  - key: potable_water_available
+    label: "Potable Water Available on Premises"
+    type: boolean
+    required_for_pathway: false
+    critical: true
+    pii_level: none
+    question_en: "Does your premises currently have reliable potable (safe drinking-grade) water supply?"
+    question_hi_en: "Kya aapki jagah par saaf peene layak (potable) paani ki vyavastha hai?"
+    question_hi: "क्या आपके परिसर में अभी पीने योग्य (potable) साफ पानी उपलब्ध है?"
+
+  - key: has_valid_premises_proof
+    label: "Valid Premises Proof / Rent Agreement & NOC"
+    type: boolean
+    required_for_pathway: false
+    critical: true
+    pii_level: none
+    question_en: "Do you have valid proof of possession for the premises (sale deed, rent agreement with NOC, or recent utility bill)?"
+    question_hi_en: "Kya aapke paas premises ka valid proof (rent agreement + NOC, sale deed, ya utility bill) hai?"
+    question_hi: "क्या आपके पास परिसर का वैध प्रमाण (किराया नामा + NOC, सेल डीड, या बिजली/पानी का बिल) है?"
+
+  - key: daily_production_kg
+    label: "Daily Production Capacity (kg/L)"
+    type: number
+    unit: "kg_or_L_per_day"
+    required_for_pathway: false
+    critical: false
+    pii_level: none
+    question_en: "If manufacturing or cooking, roughly how many kg or litres do you produce per day?"
+    question_hi_en: "Agar manufacturing ya cooking hai, to roz lagbhag kitne kg ya litre production hota hai?"
+    question_hi: "यदि मैन्युफैक्चरिंग या कुकिंग है, तो रोज़ लगभग कितने किलोग्राम या लीटर उत्पादन होता है?"

@@ -1,0 +1,152 @@
+pathways:
+  - id: central_license
+    title: "FSSAI Central License (Form B)"
+    form_name: "Form B — Central Licensing Authority"
+    priority: 1
+    source_ids: ["FSSAI-PATH-CENTRAL"]
+    condition: "annual_turnover_inr > 200000000 or operating_states_count > 1 or has_import_export == true or is_ecommerce_platform == true"
+    summary: "Required when turnover exceeds Rs. 20 crore, operations span more than 1 state/UT, import/export occurs, or the business operates a pan-India e-commerce food platform."
+
+  - id: state_license
+    title: "FSSAI State License (Form B)"
+    form_name: "Form B — State Licensing Authority"
+    priority: 2
+    source_ids: ["FSSAI-PATH-STATE"]
+    condition: "annual_turnover_inr > 1200000 and annual_turnover_inr <= 200000000 and operating_states_count == 1 and has_import_export == false and is_ecommerce_platform == false"
+    summary: "Applicable to single-state domestic FBOs with annual turnover above Rs. 12 lakh and up to Rs. 20 crore (not in mandatory Central License categories)."
+
+  - id: basic_registration
+    title: "FSSAI Basic Registration (Form A)"
+    form_name: "Form A — Registering Authority (Petty FBO)"
+    priority: 3
+    source_ids: ["FSSAI-PATH-BASIC"]
+    condition: "annual_turnover_inr <= 1200000 and operating_states_count == 1 and has_import_export == false and is_ecommerce_platform == false"
+    summary: "Applicable to petty single-state domestic FBOs with annual turnover up to Rs. 12 lakh (subject to daily capacity limits for manufacturing/processing)."
+
+requirements:
+  - id: req_core_identity
+    title: "Identity Proof & Applicant Photograph"
+    category: "documentation"
+    source_ids: ["FSSAI-DOC-COMMON"]
+    applicable_if: "exists(activity_type)"
+    conditional_if: "not exists(activity_type)"
+    explanation: "Required for all FSSAI Form A and Form B applicants (use masked Aadhaar or PAN/Voter ID)."
+
+  - id: req_premises_proof
+    title: "Valid Premises Possession Proof (Sale Deed / Rent Agreement + NOC)"
+    category: "prerequisite"
+    source_ids: ["FSSAI-DOC-COMMON", "FSSAI-PREREQ-PREMISES"]
+    applicable_if: "true"
+    unmet_if: "has_valid_premises_proof == false"
+    escalation_message: "Premises lacks valid documentary proof. Pause submission readiness until a valid deed, lease+NOC, or matching utility bill is available."
+    explanation: "Every food business must prove legal occupancy/permission for the premises before filing."
+
+  - id: req_food_category_list
+    title: "List of Food Categories / Products"
+    category: "documentation"
+    source_ids: ["FSSAI-DOC-STATE-CENTRAL"]
+    applicable_if: "pathway in ['state_license', 'central_license']"
+    inapplicable_if: "pathway == 'basic_registration'"
+    conditional_if: "not exists(pathway)"
+    explanation: "Mandatory product/category list required for Form B State and Central Licenses."
+
+  - id: req_blueprint_layout
+    title: "Unit Blueprint / Layout Plan"
+    category: "documentation"
+    source_ids: ["FSSAI-DOC-STATE-CENTRAL"]
+    applicable_if: "pathway in ['state_license', 'central_license'] and activity_type in ['manufacturing', 'cloud_kitchen', 'catering', 'mixed_repack_blend']"
+    inapplicable_if: "pathway == 'basic_registration' or activity_type == 'packaged_retail_trading'"
+    conditional_if: "not exists(pathway) or not exists(activity_type)"
+    explanation: "Processing/kitchen dimension blueprint required for Form B manufacturing, cloud kitchen, catering, or hybrid units; not required for pure packaged retail trading or Form A."
+
+  - id: req_water_testing_report
+    title: "NABL / Govt Lab Water Testing Report"
+    category: "documentation"
+    source_ids: ["FSSAI-DOC-WATER"]
+    applicable_if: "uses_water_as_ingredient == true or activity_type in ['manufacturing', 'cloud_kitchen', 'catering']"
+    inapplicable_if: "activity_type == 'packaged_retail_trading' and uses_water_as_ingredient == false"
+    conditional_if: "not exists(uses_water_as_ingredient) and activity_type == 'mixed_repack_blend'"
+    explanation: "Chemical and bacteriological water report needed whenever water is used as an ingredient or in cooking/processing."
+
+  - id: req_potable_water_prereq
+    title: "Potable Water Supply on Premises (Schedule 4)"
+    category: "prerequisite"
+    source_ids: ["FSSAI-PREREQ-WATER"]
+    applicable_if: "uses_water_as_ingredient == true or activity_type in ['manufacturing', 'cloud_kitchen', 'catering']"
+    inapplicable_if: "activity_type == 'packaged_retail_trading' and uses_water_as_ingredient == false"
+    unmet_if: "(uses_water_as_ingredient == true or activity_type in ['manufacturing', 'cloud_kitchen', 'catering']) and potable_water_available == false"
+    escalation_message: "Unmet mandatory prerequisite: unit lacks potable water supply. Remediate water access and re-verify before submitting any application."
+    explanation: "Continuous safe potable water is a Schedule 4 sanitary prerequisite for water-using food units."
+
+  - id: req_fsms_plan
+    title: "Food Safety Management System (FSMS) Plan"
+    category: "documentation"
+    source_ids: ["FSSAI-DOC-STATE-CENTRAL"]
+    applicable_if: "pathway in ['state_license', 'central_license']"
+    conditional_if: "pathway == 'basic_registration' or not exists(pathway)"
+    explanation: "Formal FSMS plan mandatory for Form B (State/Central); hygiene self-declaration recommended for Form A."
+
+  - id: req_form_ix_nomination
+    title: "Form IX — Compliance Nomination & Entity Deed / Resolution"
+    category: "governance"
+    source_ids: ["FSSAI-DOC-STATE-CENTRAL"]
+    applicable_if: "pathway in ['state_license', 'central_license'] and entity_type in ['partnership', 'llp', 'pvt_ltd']"
+    inapplicable_if: "entity_type == 'proprietorship' or pathway == 'basic_registration'"
+    conditional_if: "not exists(entity_type) or not exists(pathway)"
+    explanation: "Partnership/LLP/Pvt Ltd entities seeking Form B must nominate a responsible person via Form IX with supporting deed/board resolution."
+
+  - id: req_iec_code
+    title: "DGFT Import Export Code (IEC)"
+    category: "documentation"
+    source_ids: ["FSSAI-DOC-IEC"]
+    applicable_if: "has_import_export == true"
+    inapplicable_if: "has_import_export == false"
+    conditional_if: "not exists(has_import_export)"
+    explanation: "Mandatory DGFT IEC code for any food business engaged in import or export."
+
+  - id: req_recall_plan_multistate
+    title: "Food Recall Plan & Consolidated Operating States List"
+    category: "documentation"
+    source_ids: ["FSSAI-DOC-RECALL"]
+    applicable_if: "pathway == 'central_license'"
+    inapplicable_if: "pathway in ['basic_registration', 'state_license']"
+    conditional_if: "not exists(pathway)"
+    explanation: "Central License readiness requires a Food Recall Plan and list of operating units/states."
+
+  - id: req_petty_capacity_check
+    title: "Petty Manufacturing Daily Capacity Verification (<= 100 kg/L/day)"
+    category: "eligibility_check"
+    source_ids: ["FSSAI-PATH-BASIC"]
+    applicable_if: "pathway == 'basic_registration' and activity_type in ['manufacturing', 'cloud_kitchen']"
+    inapplicable_if: "pathway != 'basic_registration' or activity_type == 'packaged_retail_trading'"
+    conditional_if: "pathway == 'basic_registration' and not exists(daily_production_kg)"
+    unmet_if: "pathway == 'basic_registration' and activity_type in ['manufacturing', 'cloud_kitchen'] and daily_production_kg > 100"
+    escalation_message: "Turnover is <= Rs. 12 lakh but daily production exceeds 100 kg/L petty manufacturing limit. Clarify with Designated Officer whether State License (Form B) applies despite lower turnover."
+    explanation: "Petty manufacturing units must remain within 100 kg/L/day limits to qualify for Basic Registration."
+
+ambiguities:
+  - id: amb_micro_aggregator
+    title: "Micro Kitchen Listed on Third-Party Delivery Aggregator"
+    condition: "annual_turnover_inr <= 1200000 and lists_on_third_party_aggregator == true and is_ecommerce_platform == false"
+    source_ids: ["FSSAI-AMBIG-ECOM"]
+    severity: "HIGH"
+    explanation: "Small kitchens (< Rs. 12 lakh) using third-party aggregators or marketplaces may face differing local interpretations on whether Basic Registration suffices or an e-commerce/State License rule applies. Seek written clarification from the jurisdictional Designated Officer."
+
+  - id: amb_mixed_repack_blend
+    title: "Hybrid Repacking vs Manufacturing Classification"
+    condition: "activity_type == 'mixed_repack_blend'"
+    source_ids: ["FSSAI-AMBIG-CROSSBORDER"]
+    severity: "MEDIUM"
+    explanation: "Blending/seasoning combined with repacking sits on the boundary between trading/repacking and manufacturing, which affects blueprint, capacity, and water-report mandates. Escalate activity classification to the Designated Officer."
+
+calculations:
+  - id: calc_turnover_lakhs
+    label: "Turnover in INR Lakhs"
+    expression: "annual_turnover_inr / 100000"
+    unit: "Lakhs"
+    source_ids: ["FSSAI-PATH-BASIC", "FSSAI-PATH-STATE", "FSSAI-PATH-CENTRAL"]
+  - id: calc_basic_headroom_inr
+    label: "Headroom to Basic Registration Threshold (Rs. 12L)"
+    expression: "1200000 - annual_turnover_inr"
+    unit: "INR"
+    source_ids: ["FSSAI-PATH-BASIC"]

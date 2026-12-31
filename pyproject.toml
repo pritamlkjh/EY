@@ -1,0 +1,9 @@
+[project]
+name = "ey-techathon-msme-navigator"
+version = "1.0.0"
+description = "EY Techathon 7.0 PS3 — Voice-First, Pack-Driven, Deterministic Government Interface Navigator"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

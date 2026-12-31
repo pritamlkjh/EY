@@ -1,0 +1,21 @@
+pack_id: shop_est_mini_v1
+version: "1.0.0"
+track: PS3
+title: "Shops & Establishments Mini Pack (Portability Proof)"
+jurisdiction: "Maharashtra, India"
+status: "REFERENCE_SNAPSHOT"
+status_banner: "PORTABILITY PROOF PACK — Simulation only, not legal advice or a live filing."
+source_files:
+  - file: "sources/shop_est_snapshot.md"
+    title: "Maharashtra Shops & Establishments Mini Snapshot"
+    authority: "Labour Department Snapshot (Demo Portability Proof)"
+default_business_profile:
+  business_name: "Deccan Stationery Works"
+  city: "Pune"
+  state: "Maharashtra"
+supported_languages:
+  - code: "en"
+    label: "English"
+  - code: "hi-en"
+    label: "Hinglish"
+disclaimer: "Portability test pack — simulation only."

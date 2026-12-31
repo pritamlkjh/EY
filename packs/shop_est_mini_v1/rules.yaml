@@ -1,0 +1,24 @@
+pathways:
+  - id: full_registration
+    title: "Registration Certificate (Form A)"
+    form_name: "Form A — 10+ Workers"
+    priority: 1
+    source_ids: ["SE-REG"]
+    condition: "worker_count >= 10"
+    summary: "Applies to establishments employing 10 or more workers."
+  - id: intimation_only
+    title: "Intimation Receipt (Form F)"
+    form_name: "Form F — Fewer than 10 Workers"
+    priority: 2
+    source_ids: ["SE-INTIMATION"]
+    condition: "worker_count < 10"
+    summary: "Applies to establishments employing fewer than 10 workers."
+requirements:
+  - id: req_headcount_decl
+    title: "Employee Headcount Declaration & Premises Proof"
+    category: "documentation"
+    source_ids: ["SE-DOC"]
+    applicable_if: "exists(worker_count)"
+    explanation: "Standard identity, premises, and worker count declaration."
+ambiguities: []
+calculations: []

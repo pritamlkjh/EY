@@ -1,0 +1,11 @@
+facts:
+  - key: worker_count
+    label: "Number of Workers Employed"
+    type: number
+    unit: "workers"
+    required_for_pathway: true
+    critical: true
+    pii_level: none
+    question_en: "How many workers are employed at your establishment?"
+    question_hi_en: "Aapke establishment mein kitne workers kaam karte hain?"
+    question_hi: "आपके प्रतिष्ठान में कितने कर्मचारी काम करते हैं?"
